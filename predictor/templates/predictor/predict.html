@@ -1,0 +1,82 @@
+{% extends 'predictor/base.html' %}
+
+{% block title %}AQI Result{% endblock %}
+
+{% block content %}
+
+<style>
+.result-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 80vh;
+}
+
+.aqi-card {
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(10px);
+    padding: 40px;
+    border-radius: 20px;
+    width: 400px;
+    text-align: center;
+    box-shadow: 0 0 25px rgba(0,0,0,0.3);
+}
+
+.city-name {
+    font-size: 28px;
+    margin-bottom: 10px;
+}
+
+.aqi-value {
+    font-size: 70px;
+    font-weight: bold;
+    color: #00c6ff;
+}
+
+.aqi-label {
+    font-size: 18px;
+    margin-bottom: 20px;
+    color: #ccc;
+}
+
+.divider {
+    height: 1px;
+    background: #555;
+    margin: 20px 0;
+}
+
+.pollutants {
+    text-align: left;
+}
+
+.pollutants p {
+    display: flex;
+    justify-content: space-between;
+    margin: 8px 0;
+    font-size: 16px;
+}
+
+</style>
+
+<div class="result-container">
+
+    <div class="aqi-card">
+
+        <div class="city-name">{{ city }}</div>
+
+        <div class="aqi-value">{{ aqi }}</div>
+        <div class="aqi-label">Air Quality Index</div>
+
+        <div class="divider"></div>
+
+        <div class="pollutants">
+            <p><span>PM2.5</span> <span>{{ pm25 }}</span></p>
+            <p><span>NO2</span> <span>{{ no2 }}</span></p>
+            <p><span>SO2</span> <span>{{ so2 }}</span></p>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Home - AQI Predictor{% endblock %}
+
+{% block content %}
+
+<style>
+.hero {
+    text-align: center;
+    padding: 120px 20px;
+}
+
+.hero h1 {
+    font-size: 45px;
+    font-weight: bold;
+}
+
+.hero p {
+    font-size: 18px;
+    color: #ccc;
+    margin-top: 10px;
+}
+
+.btn-main {
+    background: #00c6ff;
+    border: none;
+    padding: 12px 25px;
+    font-size: 16px;
+    border-radius: 8px;
+    margin-top: 15px;
+    color: white;
+    cursor: pointer;
+}
+
+.btn-main:hover {
+    background: #0072ff;
+}
+
+select {
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    width: 100%;
+}
+
+.form-box {
+    max-width: 400px;
+    margin: auto;
+}
+</style>
+
+<!-- HERO -->
+<div class="hero">
+    <h1>Predict Air Quality Index (AQI)</h1>
+    <p>Select a city and check real-time pollution data</p>
+
+    <!-- IMPORTANT FIX: Django URL tag -->
+    <form method="POST" action="{% url 'predict' %}" class="form-box mt-4">
+        {% csrf_token %}
+        <select name="city" required>
+    <option value="">Select City</option>
+    <option value="Delhi">Delhi</option>
+    <option value="Mumbai">Mumbai</option>
+    <option value="Lucknow">Lucknow</option>
+    <option value="Bhopal">Bhopal</option>
+    <option value="Jaipur">Jaipur</option>
+    <option value="Kolkata">Kolkata</option>
+
+</select>
+
+        <button class="btn-main w-100">Check AQI</button>
+    </form>
+</div>
+
+<!-- FEATURES -->
+<div class="section">
+    <h2>What Our System Does</h2>
+
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h4>🌫️ AQI Analysis</h4>
+                <p>Real-time air quality monitoring</p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h4>🏭 Pollution Sources</h4>
+                <p>Track environmental impact factors</p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4">
+                <h4>🫁 Health Prediction</h4>
+                <p>Estimate health risk based on AQI</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

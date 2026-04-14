@@ -1,0 +1,277 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Disease Prediction - AQI{% endblock %}
+
+{% block content %}
+
+<style>
+
+/* ── PAGE WRAPPER ── */
+.disease-container {
+    padding: 40px 20px;
+}
+
+/* ── HERO ── */
+.hero-box {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.hero-box h1 {
+    font-size: 40px;
+    font-weight: bold;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.hero-box p {
+    color: #cfd8dc;
+    font-size: 16px;
+}
+
+/* ── CARD ── */
+.card-dark {
+    background: rgba(0,0,0,0.65);
+    border: 1px solid rgba(0,198,255,0.2);
+    border-radius: 14px;
+    padding: 25px;
+    box-shadow: 0 6px 25px rgba(0,0,0,0.5);
+    transition: 0.3s ease;
+}
+
+.card-dark:hover {
+    transform: translateY(-3px);
+}
+
+/* ── LABEL ── */
+label {
+    color: #b0bec5;
+    font-size: 13px;
+}
+
+/* ── INPUT (NO ARROWS) ── */
+input[type=number] {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.15);
+    margin-top: 5px;
+    margin-bottom: 15px;
+    background: rgba(255,255,255,0.05);
+    color: white;
+    outline: none;
+
+    /* remove arrows */
+    -moz-appearance: textfield;
+}
+
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input:focus {
+    border: 1px solid #00c6ff;
+    box-shadow: 0 0 10px rgba(0,198,255,0.3);
+}
+
+/* ── BUTTON ── */
+.btn-main {
+    background: linear-gradient(135deg, #00c6ff, #0072ff);
+    border: none;
+    padding: 12px;
+    width: 100%;
+    border-radius: 10px;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn-main:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0 15px rgba(0,198,255,0.5);
+}
+
+/* ── RESULT ── */
+.result-box {
+    margin-top: 15px;
+    padding: 20px;
+    border-radius: 12px;
+    background: rgba(0,198,255,0.08);
+    border-left: 5px solid #00c6ff;
+}
+
+.result-box h2 {
+    color: #ffffff;
+}
+
+/* ── BADGES ── */
+.badge-risk {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.low { background: #2ecc71; color: white; }
+.medium { background: #f1c40f; color: black; }
+.high { background: #e74c3c; color: white; }
+
+/* ── SECTION ── */
+.section-title {
+    margin-top: 20px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #00c6ff;
+}
+
+/* ── LIST ── */
+ul {
+    color: #cfd8dc;
+}
+
+ul li {
+    margin-bottom: 6px;
+}
+
+/* ── TABLE ── */
+.table-dark-custom {
+    width: 100%;
+    margin-top: 10px;
+    color: #e0f7fa;
+    border-collapse: collapse;
+}
+
+.table-dark-custom th {
+    color: #00c6ff;
+    border-bottom: 1px solid rgba(0,198,255,0.3);
+    padding: 10px;
+}
+
+.table-dark-custom td {
+    padding: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.table-dark-custom tr:hover {
+    background: rgba(0,198,255,0.05);
+}
+
+</style>
+
+<div class="disease-container">
+
+    <!-- HERO -->
+    <div class="hero-box">
+        <h1>🌫️ Disease Prediction System</h1>
+        <p>Enter AQI & pollutant data to predict health risk and prevention steps</p>
+    </div>
+
+    <div class="row">
+
+        <!-- INPUT SIDE -->
+        <div class="col-md-5">
+            <div class="card-dark">
+
+                <h4 style="color:white;">Enter Pollution Data</h4>
+
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <label>AQI</label>
+                    <input type="number" name="aqi" placeholder="Enter AQI (0-500)" required>
+
+                    <label>PM2.5</label>
+                    <input type="number" name="pm25" placeholder="Enter PM2.5" required>
+
+                    <label>PM10</label>
+                    <input type="number" name="pm10" placeholder="Enter PM10" required>
+
+                    <label>NO2</label>
+                    <input type="number" name="no2" placeholder="Enter NO2" required>
+
+                    <label>CO</label>
+                    <input type="number" name="co" placeholder="Enter CO" required>
+
+                    <label>SO2</label>
+                    <input type="number" name="so2" placeholder="Enter SO2" required>
+
+                    <button type="submit" class="btn-main">Predict Disease</button>
+                </form>
+
+            </div>
+        </div>
+
+        <!-- RESULT SIDE -->
+        <div class="col-md-7">
+
+            {% if prediction %}
+            <div class="card-dark">
+
+                <h3 style="color:white;">🧠 Prediction Result</h3>
+
+                <div class="result-box">
+                    <h2>{{ prediction }}</h2>
+
+                    {% if risk_level == "Low" %}
+                        <span class="badge-risk low">{{ risk_level }} Risk</span>
+                    {% elif risk_level == "Medium" %}
+                        <span class="badge-risk medium">{{ risk_level }} Risk</span>
+                    {% else %}
+                        <span class="badge-risk high">{{ risk_level }} Risk</span>
+                    {% endif %}
+                </div>
+
+                {% if reason %}
+                <div class="section-title">⚠️ Why this disease?</div>
+                <p style="color:#ccc">{{ reason }}</p>
+                {% endif %}
+
+                {% if pollutants %}
+                <div class="section-title">🏭 Responsible Pollutants</div>
+                <ul>
+                    {% for p in pollutants %}
+                        <li>{{ p }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+
+            </div>
+            {% endif %}
+
+            <!-- PREVENTION -->
+            <div class="card-dark" style="margin-top:20px;">
+                <h4 style="color:white;">🛡️ Prevention Methods</h4>
+
+                <ul>
+                    <li>Wear N95 mask in high AQI areas</li>
+                    <li>Avoid outdoor exercise when AQI is high</li>
+                    <li>Use air purifier indoors</li>
+                    <li>Drink warm fluids</li>
+                    <li>Keep windows closed during pollution peaks</li>
+                </ul>
+            </div>
+
+            <!-- TABLE -->
+            <div class="card-dark" style="margin-top:20px;">
+                <h4 style="color:white;">📊 Pollutant Effects</h4>
+
+                <table class="table-dark-custom">
+                    <tr><th>Pollutant</th><th>Effect</th></tr>
+                    <tr><td>PM2.5</td><td>Asthma, Lung damage</td></tr>
+                    <tr><td>PM10</td><td>Cough, Bronchitis</td></tr>
+                    <tr><td>NO2</td><td>Breathing issues</td></tr>
+                    <tr><td>CO</td><td>Oxygen deficiency</td></tr>
+                    <tr><td>SO2</td><td>Throat irritation</td></tr>
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
