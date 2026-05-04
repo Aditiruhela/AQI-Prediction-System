@@ -1,275 +1,329 @@
 {% extends 'predictor/base.html' %}
-{% block title %}Disease Prediction - AQI{% endblock %}
+{% block title %}prediction{% endblock %}
 
 {% block content %}
 
 <style>
-
-/* ── PAGE WRAPPER ── */
-.disease-container {
-    padding: 40px 20px;
+/* ===== PAGE ===== */
+.page {
+    padding: 40px 15px;
+    background: radial-gradient(circle at top, rgba(0,201,255,0.08), transparent 60%);
 }
 
-/* ── HERO ── */
-.hero-box {
+/* ===== MAIN CARD ===== */
+.card-box {
+    max-width: 950px;
+    margin: auto;
+    padding: 40px;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 35px rgba(0,0,0,0.45);
+}
+
+/* ===== TITLE ===== */
+.title {
     text-align: center;
-    margin-bottom: 40px;
-}
-
-.hero-box h1 {
-    font-size: 40px;
-    font-weight: bold;
-    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    font-size: 34px;
+    font-weight: 700;
+    background: linear-gradient(90deg, #00c9ff, #92fe9d);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
-.hero-box p {
-    color: #cfd8dc;
-    font-size: 16px;
+.subtitle {
+    text-align: center;
+    color: #a8b3c7;
+    margin-bottom: 24px;
+    font-size: 15px;
 }
 
-/* ── CARD ── */
-.card-dark {
-    background: rgba(0,0,0,0.65);
-    border: 1px solid rgba(0,198,255,0.2);
-    border-radius: 14px;
-    padding: 25px;
-    box-shadow: 0 6px 25px rgba(0,0,0,0.5);
-    transition: 0.3s ease;
+.tag {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: rgba(0,201,255,0.15);
+    color: #00c9ff;
+    font-size: 12px;
+    margin-bottom: 20px;
 }
 
-.card-dark:hover {
-    transform: translateY(-3px);
+/* ===== FORM ===== */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
 }
 
-/* ── LABEL ── */
-label {
-    color: #b0bec5;
-    font-size: 13px;
-}
-
-/* ── INPUT (NO ARROWS) ── */
-input[type=number] {
+input, select {
     width: 100%;
     padding: 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.15);
-    margin-top: 5px;
-    margin-bottom: 15px;
-    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    background: rgba(0,0,0,0.28);
+    border: 1px solid rgba(255,255,255,0.12);
     color: white;
-    outline: none;
-
-    /* remove arrows */
-    -moz-appearance: textfield;
-}
-
-input[type=number]::-webkit-outer-spin-button,
-input[type=number]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-input:focus {
-    border: 1px solid #00c6ff;
-    box-shadow: 0 0 10px rgba(0,198,255,0.3);
-}
-
-/* ── BUTTON ── */
-.btn-main {
-    background: linear-gradient(135deg, #00c6ff, #0072ff);
-    border: none;
-    padding: 12px;
-    width: 100%;
-    border-radius: 10px;
-    color: white;
-    font-weight: bold;
-    cursor: pointer;
     transition: 0.3s;
 }
 
-.btn-main:hover {
-    transform: scale(1.03);
-    box-shadow: 0 0 15px rgba(0,198,255,0.5);
+input:focus, select:focus {
+    outline: none;
+    border-color: #00c9ff;
+    box-shadow: 0 0 10px rgba(0,201,255,0.25);
 }
 
-/* ── RESULT ── */
-.result-box {
-    margin-top: 15px;
-    padding: 20px;
+input::placeholder {
+    color: #9aa6b2;
+}
+
+/* ===== BUTTON ===== */
+.btn-analyze {
+    width: 100%;
+    margin-top: 18px;
+    padding: 13px;
     border-radius: 12px;
-    background: rgba(0,198,255,0.08);
-    border-left: 5px solid #00c6ff;
-}
-
-.result-box h2 {
-    color: #ffffff;
-}
-
-/* ── BADGES ── */
-.badge-risk {
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 12px;
+    border: none;
+    background: linear-gradient(135deg, #00c9ff, #0072ff);
+    color: white;
     font-weight: bold;
+    transition: 0.3s;
 }
 
-.low { background: #2ecc71; color: white; }
-.medium { background: #f1c40f; color: black; }
-.high { background: #e74c3c; color: white; }
-
-/* ── SECTION ── */
-.section-title {
-    margin-top: 20px;
-    font-size: 16px;
-    font-weight: bold;
-    color: #00c6ff;
+.btn-analyze:hover {
+    transform: scale(1.02);
 }
 
-/* ── LIST ── */
-ul {
-    color: #cfd8dc;
+/* ===== RESULT ===== */
+.result {
+    margin-top: 32px;
+    padding: 26px;
+    border-radius: 18px;
+    background: rgba(0,0,0,0.32);
+    border: 1px solid rgba(255,255,255,0.08);
 }
 
-ul li {
+.result-title {
+    color: #00c9ff;
+    margin-bottom: 18px;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+/* ===== INFO GRID ===== */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+}
+
+.box {
+    background: rgba(255,255,255,0.05);
+    padding: 16px;
+    border-radius: 14px;
+    transition: 0.3s;
+}
+
+.box:hover {
+    transform: translateY(-4px);
+    background: rgba(0,201,255,0.08);
+}
+
+.label {
+    color: #8fa3bf;
+    font-size: 13px;
     margin-bottom: 6px;
 }
 
-/* ── TABLE ── */
-.table-dark-custom {
-    width: 100%;
-    margin-top: 10px;
-    color: #e0f7fa;
-    border-collapse: collapse;
+.value {
+    font-size: 18px;
+    font-weight: 700;
+    color: white;
 }
 
-.table-dark-custom th {
-    color: #00c6ff;
-    border-bottom: 1px solid rgba(0,198,255,0.3);
-    padding: 10px;
+/* ===== LIST ===== */
+.health-list {
+    margin-top: 14px;
+    padding-left: 18px;
+    color: #dbe7f3;
 }
 
-.table-dark-custom td {
-    padding: 10px;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+.health-list li {
+    margin-bottom: 8px;
 }
 
-.table-dark-custom tr:hover {
-    background: rgba(0,198,255,0.05);
+/* ===== PRECAUTIONS ===== */
+.precautions-wrap {
+    margin-top: 28px;
 }
 
+.precautions-title {
+    color: #00c9ff;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 16px;
+}
+
+.precaution-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.precaution-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 16px;
+    padding: 18px;
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: 0.3s;
+}
+
+.precaution-card:hover {
+    transform: translateY(-4px);
+    background: rgba(0,201,255,0.08);
+}
+
+.precaution-card h6 {
+    color: #ffffff;
+    font-size: 16px;
+    margin-bottom: 12px;
+    font-weight: 700;
+}
+
+.precaution-card ul {
+    padding-left: 18px;
+    color: #dbe7f3;
+    margin: 0;
+}
+
+.precaution-card ul li {
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width: 768px) {
+    .form-grid,
+    .grid,
+    .precaution-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .card-box {
+        padding: 24px;
+    }
+
+    .title {
+        font-size: 28px;
+    }
+}
 </style>
 
-<div class="disease-container">
+<div class="page">
+    <div class="card-box">
 
-    <!-- HERO -->
-    <div class="hero-box">
-        <h1>🌫️ Disease Prediction System</h1>
-        <p>Enter AQI & pollutant data to predict health risk and prevention steps</p>
-    </div>
-
-    <div class="row">
-
-        <!-- INPUT SIDE -->
-        <div class="col-md-5">
-            <div class="card-dark">
-
-                <h4 style="color:white;">Enter Pollution Data</h4>
-
-                <form method="POST">
-                    {% csrf_token %}
-
-                    <label>AQI</label>
-                    <input type="number" name="aqi" placeholder="Enter AQI (0-500)" required>
-
-                    <label>PM2.5</label>
-                    <input type="number" name="pm25" placeholder="Enter PM2.5" required>
-
-                    <label>PM10</label>
-                    <input type="number" name="pm10" placeholder="Enter PM10" required>
-
-                    <label>NO2</label>
-                    <input type="number" name="no2" placeholder="Enter NO2" required>
-
-                    <label>CO</label>
-                    <input type="number" name="co" placeholder="Enter CO" required>
-
-                    <label>SO2</label>
-                    <input type="number" name="so2" placeholder="Enter SO2" required>
-
-                    <button type="submit" class="btn-main">Predict Disease</button>
-                </form>
-
-            </div>
+        <div class="title"> Pollution Risk Engine</div>
+        <div class="subtitle">
+            Machine Learning powered air quality and health impact prediction
         </div>
 
-        <!-- RESULT SIDE -->
-        <div class="col-md-7">
+        <div class="tag">Powered by Random Forest ML Model</div>
 
-            {% if prediction %}
-            <div class="card-dark">
+        <form method="POST">
+            {% csrf_token %}
 
-                <h3 style="color:white;">🧠 Prediction Result</h3>
+            <div class="form-grid">
+                <select name="city" required>
+                    <option value="">Select City</option>
+                    {% for c in cities %}
+                        <option value="{{ c }}">{{ c }}</option>
+                    {% endfor %}
+                </select>
 
-                <div class="result-box">
-                    <h2>{{ prediction }}</h2>
+                <select name="factory" required>
+                    <option value="">Select Industry Type</option>
+                    {% for f in factories %}
+                        <option value="{{ f }}">{{ f }}</option>
+                    {% endfor %}
+                </select>
 
-                    {% if risk_level == "Low" %}
-                        <span class="badge-risk low">{{ risk_level }} Risk</span>
-                    {% elif risk_level == "Medium" %}
-                        <span class="badge-risk medium">{{ risk_level }} Risk</span>
-                    {% else %}
-                        <span class="badge-risk high">{{ risk_level }} Risk</span>
-                    {% endif %}
+                <input type="number" step="any" name="pm25" placeholder="PM2.5 Level" required>
+                <input type="number" step="any" name="pm10" placeholder="PM10 Level" required>
+                <input type="number" step="any" name="no2" placeholder="NO2 Level" required>
+                <input type="number" step="any" name="so2" placeholder="SO2 Level" required>
+                <input type="number" step="any" name="co" placeholder="CO Level" required>
+            </div>
+
+            <button type="submit" class="btn-analyze">Run AI Prediction</button>
+        </form>
+
+        {% if result %}
+        <div class="result">
+            <div class="result-title">Prediction Report</div>
+
+            <div class="grid">
+                <div class="box">
+                    <div class="label">AQI Score</div>
+                    <div class="value">{{ result.aqi }}</div>
                 </div>
 
-                {% if reason %}
-                <div class="section-title">⚠️ Why this disease?</div>
-                <p style="color:#ccc">{{ reason }}</p>
-                {% endif %}
+                <div class="box">
+                    <div class="label">AQI Risk Level</div>
+                    <div class="value">{{ result.risk }}</div>
+                </div>
 
-                {% if pollutants %}
-                <div class="section-title">🏭 Responsible Pollutants</div>
-                <ul>
-                    {% for p in pollutants %}
-                        <li>{{ p }}</li>
-                    {% endfor %}
-                </ul>
-                {% endif %}
+                <div class="box">
+                    <div class="label">Dominant Pollutant</div>
+                    <div class="value">{{ result.dominant }}</div>
+                </div>
 
-            </div>
-            {% endif %}
-
-            <!-- PREVENTION -->
-            <div class="card-dark" style="margin-top:20px;">
-                <h4 style="color:white;">🛡️ Prevention Methods</h4>
-
-                <ul>
-                    <li>Wear N95 mask in high AQI areas</li>
-                    <li>Avoid outdoor exercise when AQI is high</li>
-                    <li>Use air purifier indoors</li>
-                    <li>Drink warm fluids</li>
-                    <li>Keep windows closed during pollution peaks</li>
-                </ul>
+                <div class="box">
+                    <div class="label">Primary Health Effect</div>
+                    <div class="value">{{ result.effect }}</div>
+                </div>
             </div>
 
-            <!-- TABLE -->
-            <div class="card-dark" style="margin-top:20px;">
-                <h4 style="color:white;">📊 Pollutant Effects</h4>
+            <hr style="opacity:0.15; margin: 24px 0;">
 
-                <table class="table-dark-custom">
-                    <tr><th>Pollutant</th><th>Effect</th></tr>
-                    <tr><td>PM2.5</td><td>Asthma, Lung damage</td></tr>
-                    <tr><td>PM10</td><td>Cough, Bronchitis</td></tr>
-                    <tr><td>NO2</td><td>Breathing issues</td></tr>
-                    <tr><td>CO</td><td>Oxygen deficiency</td></tr>
-                    <tr><td>SO2</td><td>Throat irritation</td></tr>
-                </table>
+            <h5 style="color:#ffffff;">Health Impact Analysis</h5>
+            <ul class="health-list">
+                {% for d in result.diseases %}
+                    <li>{{ d }}</li>
+                {% endfor %}
+            </ul>
 
+            <div class="precautions-wrap">
+                <div class="precautions-title">Precautions & Safety Advice</div>
+
+                <div class="precaution-grid">
+                    <div class="precaution-card">
+                        <h6>👶 For Children</h6>
+                        <ul>
+                            {% for item in result.precautions.children %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <div class="precaution-card">
+                        <h6>🧑 For Adults</h6>
+                        <ul>
+                            {% for item in result.precautions.adults %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <div class="precaution-card">
+                        <h6>👴 For Elderly</h6>
+                        <ul>
+                            {% for item in result.precautions.elderly %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
             </div>
-
         </div>
+        {% endif %}
 
     </div>
 </div>

@@ -7,46 +7,31 @@ st.title("Air Pollution Predictor")
 
 def risk(aqi):
     if aqi <= 50:
-        return "Healthy"
+        return "Good / Green"
     elif aqi <= 100:
-        return "Moderate"
+        return "Satisfactory"
     elif aqi <= 200:
-        return "Unhealthy"
+        return "Moderate"
+    elif aqi <= 300:
+        return "Poor"
+    elif aqi <= 400:
+        return "Very Poor"
     else:
-        return "Hazardous"
+        return "Severe"
 
 def diseases(r):
-    if r == "Healthy":
-        return [
-            "No major health risk",
-            "Air quality is satisfactory"
-        ]
-
+    if r == "Good / Green":
+        return ["No major health risk", "Air quality is good"]
+    elif r == "Satisfactory":
+        return ["Minor breathing discomfort for sensitive people"]
     elif r == "Moderate":
-        return [
-            "Cough",
-            "Throat irritation",
-            "Eye irritation",
-            "Mild breathing discomfort"
-        ]
-
-    elif r == "Unhealthy":
-        return [
-            "Asthma attacks",
-            "Bronchitis",
-            "Shortness of breath",
-            "Chest tightness",
-            "Reduced lung function"
-        ]
-
-    else:  # Hazardous
-        return [
-            "Severe lung damage",
-            "Heart diseases",
-            "Chronic respiratory diseases",
-            "Increased risk of stroke",
-            "Premature death (long exposure)"
-        ]
+        return ["Cough", "Throat irritation", "Breathing discomfort"]
+    elif r == "Poor":
+        return ["Asthma attacks", "Bronchitis", "Chest tightness"]
+    elif r == "Very Poor":
+        return ["Respiratory illness", "Reduced lung function", "Heart risk"]
+    else:
+        return ["Severe lung problems", "Heart diseases", "Serious respiratory illness"]
 
 def calc_aqi(p1,p2,n,s,c):
     return 0.35*p1 + 0.25*p2 + 0.15*n + 0.10*s + 8*c
@@ -106,12 +91,12 @@ if st.button("Analyze"):
     }
 
     limits = {
-        "PM2.5": 30,
-        "PM10": 50,
-        "NO2": 40,
-        "SO2": 20,
-        "CO": 1
-    }
+    "PM2.5": 30,
+    "PM10": 50,
+    "NO2": 40,
+    "SO2": 40,
+    "CO": 4
+}
 
     harm_scores = {k: values[k] / limits[k] for k in values}
     dominant = max(harm_scores, key=harm_scores.get)
@@ -125,8 +110,10 @@ if st.button("Analyze"):
         st.write("-", d)
 
     # green check (fix indentation)
-    if aqi<=50 and pm25<=30 and pm10<=50 and no2<=40 and so2<=20 and co<=3:
+    if aqi <= 50:
         st.success("Green City 🌿")
+    elif aqi <= 100:
+        st.warning("Almost Green City / Satisfactory ⚠️")
     else:
         st.error("Not Green City ❌")
 
