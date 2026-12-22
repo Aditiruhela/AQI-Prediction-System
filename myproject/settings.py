@@ -169,7 +169,7 @@ CACHES = {
         'LOCATION': 'breatheiq-cache',
         'TIMEOUT': CACHE_TIMEOUT,
         'OPTIONS': {
-            'MAX_ENTRIES': 600,
+            'MAX_ENTRIES': 1000,
             'CULL_FREQUENCY': 3,
         },
     }
@@ -205,6 +205,7 @@ STORAGES = {
         'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },
 }
+WHITENOISE_MAX_AGE = 3600 if not DEBUG else 0
 
 
 # ==============================================================================

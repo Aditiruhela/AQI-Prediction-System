@@ -8,6 +8,7 @@ threads = int(os.getenv('GUNICORN_THREADS', '4'))
 worker_class = 'gthread'
 timeout = 60
 graceful_timeout = 30
+keepalive = 5
 max_requests = 800
 max_requests_jitter = 100
 accesslog = '-'

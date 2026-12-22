@@ -27,7 +27,7 @@ from predictor.services.aqi_calculator import (
     co_ug_m3_to_mg_m3,
     validate_concentration,
 )
-from predictor.services.cache_service import get_cached_with_stale, make_cache_key
+from predictor.services.cache_service import NegativeCacheError, get_cached_with_stale, make_cache_key
 from predictor.services.geocoding_service import haversine_km
 from predictor.services.http_client import ExternalServiceError, fetch_json
 
@@ -70,6 +70,7 @@ def fetch_open_meteo_air_quality(
     timezone_name: str = 'Asia/Kolkata',
     past_days: int = 4,
     forecast_days: int = 3,
+    deadline: float | None = None,
 ) -> dict[str, Any]:
     """
     Fetch regional model air quality concentrations and hourly forecasts from Open-Meteo.
@@ -78,7 +79,7 @@ def fetch_open_meteo_air_quality(
     """
     lat_r = round(float(latitude), 4)
     lon_r = round(float(longitude), 4)
-    cache_key = make_cache_key('om_aq', lat_r, lon_r, past_days, forecast_days)
+    cache_key = make_cache_key('om_aq_v2', lat_r, lon_r, past_days, forecast_days)
 
     def _fetch() -> dict[str, Any]:
         payload = fetch_json(
@@ -99,6 +100,9 @@ def fetch_open_meteo_air_quality(
                 'forecast_days': forecast_days,
                 'timezone': timezone_name or 'Asia/Kolkata',
             },
+            timeout=(2.5, 5.5),
+            max_retries=1,
+            deadline=deadline,
         )
         if not isinstance(payload, dict) or 'hourly' not in payload:
             raise ExternalServiceError('Open-Meteo Air Quality', 'Missing hourly data block.')
@@ -215,7 +219,9 @@ def fetch_open_meteo_air_quality(
             'hourly': hourly_series,
         }
 
-    data, is_stale, cached_at = get_cached_with_stale(cache_key, _fetch)
+    data, is_stale, cached_at = get_cached_with_stale(
+        cache_key, _fetch, swr_ttl=900, stale_ttl=43200
+    )
     data = dict(data)
     data['is_stale'] = is_stale
     data['cached_at'] = cached_at.isoformat() if cached_at else None
@@ -282,20 +288,23 @@ def fetch_nearest_cpcb_station(
     longitude: float,
     *,
     max_distance_km: float = 65.0,
+    deadline: float | None = None,
 ) -> dict[str, Any] | None:
     """
     Find the nearest active CPCB CAAQMS monitoring station within `max_distance_km`.
     Note: CPCB feed exposes official 24-hr station AQI and pollutant sub-indices (not raw ug/m3).
-    Returns None gracefully when unavailable or outside India.
+    Uses fail-fast timeouts + negative cooldown caching so an unreachable upstream never
+    stalls interactive page loads; returns None gracefully when unavailable or outside India.
     """
-    cache_key = make_cache_key('cpcb_feed', 'all_india')
+    cache_key = make_cache_key('cpcb_feed_v2', 'all_india')
 
     def _fetch_all() -> list[dict[str, Any]]:
         payload = fetch_json(
             CPCB_CAAQMS_FEED_URL,
             provider='CPCB CAAQMS Feed',
-            timeout=12,
-            max_retries=1,
+            timeout=(2.0, 3.0),
+            max_retries=0,
+            deadline=deadline,
         )
         if not isinstance(payload, dict) or 'country' not in payload:
             raise ExternalServiceError('CPCB CAAQMS Feed', 'Unexpected feed schema.')
@@ -303,8 +312,15 @@ def fetch_nearest_cpcb_station(
 
     try:
         stations, is_stale, cached_at = get_cached_with_stale(
-            cache_key, _fetch_all, fresh_ttl=900, stale_ttl=43200
+            cache_key,
+            _fetch_all,
+            fresh_ttl=900,
+            stale_ttl=43200,
+            swr_ttl=900,
+            negative_ttl=300,
         )
+    except NegativeCacheError:
+        return None
     except Exception as exc:
         logger.warning('CPCB CAAQMS feed unavailable: %s', exc)
         return None

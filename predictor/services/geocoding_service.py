@@ -78,6 +78,47 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
+def is_valid_coordinates(latitude: float, longitude: float) -> bool:
+    """Validate finite geographic coordinates within WGS84 bounds."""
+    return (
+        math.isfinite(latitude)
+        and math.isfinite(longitude)
+        and -90.0 <= latitude <= 90.0
+        and -180.0 <= longitude <= 180.0
+    )
+
+
+def _infer_timezone_for_coords(latitude: float, longitude: float) -> str:
+    if 6.0 <= latitude <= 38.0 and 68.0 <= longitude <= 98.0:
+        return 'Asia/Kolkata'
+    return 'auto'
+
+
+def match_featured_city(query: str, state: str = '') -> GeocodedLocation | None:
+    """Return a featured Indian city without an external geocoding HTTP call on exact match."""
+    cleaned = ' '.join((query or '').strip().split()).lower()
+    state_low = (state or '').strip().lower()
+    if not cleaned:
+        return None
+    for fc in FEATURED_INDIAN_CITIES:
+        if fc['name'].lower() == cleaned:
+            if state_low and state_low not in fc['state'].lower():
+                continue
+            return GeocodedLocation(
+                name=fc['name'],
+                state=fc['state'],
+                district='',
+                country='India',
+                country_code='IN',
+                latitude=fc['lat'],
+                longitude=fc['lon'],
+                elevation_m=None,
+                timezone_name='Asia/Kolkata',
+                population=None,
+            )
+    return None
+
+
 def _parse_geocode_item(item: dict[str, Any]) -> GeocodedLocation | None:
     try:
         name = str(item.get('name', '')).strip()
@@ -117,13 +158,15 @@ def search_locations(
     if len(cleaned) < 2 or len(cleaned) > 100:
         return [], False
 
-    cache_key = make_cache_key('geocode', cleaned, count, prefer_india)
+    cache_key = make_cache_key('geocode_v2', cleaned.lower(), count, prefer_india)
 
     def _fetch() -> list[dict[str, Any]]:
         payload = fetch_json(
             OPEN_METEO_GEOCODE_URL,
             provider='Open-Meteo Geocoding',
             params={'name': cleaned, 'count': min(20, max(count, 10)), 'language': 'en', 'format': 'json'},
+            timeout=(2.5, 4.0),
+            max_retries=1,
         )
         if not isinstance(payload, dict):
             raise ExternalServiceError('Open-Meteo Geocoding', 'Unexpected response type.')
@@ -146,7 +189,9 @@ def search_locations(
         )
         return [loc.to_dict() for loc in parsed[:count]]
 
-    raw_list, is_stale, _ = get_cached_with_stale(cache_key, _fetch, fresh_ttl=86400, stale_ttl=604800)
+    raw_list, is_stale, _ = get_cached_with_stale(
+        cache_key, _fetch, fresh_ttl=86400, stale_ttl=604800, swr_ttl=86400
+    )
     results = [
         GeocodedLocation(
             name=d['name'],
@@ -175,17 +220,25 @@ def resolve_location(
 ) -> GeocodedLocation | None:
     """Resolve a user query or disambiguated coordinates to a GeocodedLocation."""
     if latitude is not None and longitude is not None:
-        cleaned = (query or '').strip() or f'{latitude:.3f}, {longitude:.3f}'
+        lat_f = float(latitude)
+        lon_f = float(longitude)
+        if not is_valid_coordinates(lat_f, lon_f):
+            return None
+        cleaned = (query or '').strip() or f'{lat_f:.3f}, {lon_f:.3f}'
+        tz_name = _infer_timezone_for_coords(lat_f, lon_f)
+        in_india = tz_name == 'Asia/Kolkata'
+        resolved_country = country or ('India' if in_india else '')
+        resolved_code = 'IN' if (not country and in_india) or country.lower() == 'india' else ''
         return GeocodedLocation(
             name=cleaned,
             state=state,
             district='',
-            country=country or 'India',
-            country_code='IN' if (not country or country.lower() == 'india') else '',
-            latitude=float(latitude),
-            longitude=float(longitude),
+            country=resolved_country,
+            country_code=resolved_code,
+            latitude=lat_f,
+            longitude=lon_f,
             elevation_m=None,
-            timezone_name='Asia/Kolkata',
+            timezone_name=tz_name,
             population=None,
         )
 

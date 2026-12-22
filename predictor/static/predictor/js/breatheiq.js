@@ -1,6 +1,17 @@
-/* BreatheIQ frontend utilities: keyboard-accessible geocoding autocomplete & form loading states */
+/* BreatheIQ frontend utilities: abortable cached autocomplete & duplicate-submit protection */
 (function () {
   "use strict";
+
+  const geoCache = new Map();
+  const MAX_CLIENT_CACHE = 40;
+
+  function cacheSet(key, value) {
+    if (geoCache.size >= MAX_CLIENT_CACHE) {
+      const oldestKey = geoCache.keys().next().value;
+      geoCache.delete(oldestKey);
+    }
+    geoCache.set(key, value);
+  }
 
   function initAutocomplete(inputEl) {
     const form = inputEl.closest("form");
@@ -24,6 +35,7 @@
     wrap.appendChild(listEl);
 
     let timer = null;
+    let activeAbort = null;
     let items = [];
     let activeIdx = -1;
 
@@ -51,7 +63,8 @@
         closeList();
         return;
       }
-      items.forEach((item, idx) => {
+      const frag = document.createDocumentFragment();
+      items.forEach((item) => {
         const li = document.createElement("li");
         li.className = "biq-autocomplete-item";
         li.setAttribute("role", "option");
@@ -65,8 +78,9 @@
           ev.preventDefault();
           selectItem(item);
         });
-        listEl.appendChild(li);
+        frag.appendChild(li);
       });
+      listEl.appendChild(frag);
       listEl.classList.remove("d-none");
       inputEl.setAttribute("aria-expanded", "true");
     }
@@ -77,18 +91,38 @@
       if (stateField) stateField.value = "";
       const q = inputEl.value.trim();
       clearTimeout(timer);
+      if (activeAbort) {
+        activeAbort.abort();
+        activeAbort = null;
+      }
       if (q.length < 2) {
         closeList();
         return;
       }
+      const qKey = q.toLowerCase();
+      if (geoCache.has(qKey)) {
+        renderItems(geoCache.get(qKey));
+        return;
+      }
       timer = setTimeout(function () {
+        activeAbort = new AbortController();
+        const signal = activeAbort.signal;
         fetch("/api/geocode/?q=" + encodeURIComponent(q), {
           headers: { Accept: "application/json" },
+          signal: signal,
         })
           .then((resp) => (resp.ok ? resp.json() : { results: [] }))
-          .then((data) => renderItems(data.results || []))
-          .catch(() => closeList());
-      }, 250);
+          .then((data) => {
+            const results = data.results || [];
+            cacheSet(qKey, results);
+            if (inputEl.value.trim().toLowerCase() === qKey) {
+              renderItems(results);
+            }
+          })
+          .catch((err) => {
+            if (!err || err.name !== "AbortError") closeList();
+          });
+      }, 220);
     });
 
     inputEl.addEventListener("keydown", function (ev) {
@@ -130,10 +164,30 @@
     document.querySelectorAll("[data-city-autocomplete]").forEach(initAutocomplete);
 
     document.querySelectorAll("form[data-show-loading]").forEach(function (form) {
-      form.addEventListener("submit", function () {
+      form.addEventListener("submit", function (ev) {
+        if (form.dataset.submitting === "1") {
+          ev.preventDefault();
+          return;
+        }
+        form.dataset.submitting = "1";
         const indicator = form.querySelector(".biq-loading-banner");
         if (indicator) indicator.classList.add("active");
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.setAttribute("aria-busy", "true");
+        window.setTimeout(function () {
+          delete form.dataset.submitting;
+        }, 4000);
       });
+    });
+  });
+
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("form[data-show-loading]").forEach(function (form) {
+      delete form.dataset.submitting;
+      const indicator = form.querySelector(".biq-loading-banner");
+      if (indicator) indicator.classList.remove("active");
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.removeAttribute("aria-busy");
     });
   });
 })();

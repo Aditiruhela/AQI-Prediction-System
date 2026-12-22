@@ -32,6 +32,7 @@ def fetch_weather_data(
     timezone_name: str = 'Asia/Kolkata',
     past_days: int = 4,
     forecast_days: int = 3,
+    deadline: float | None = None,
 ) -> dict[str, Any]:
     """
     Fetch current + hourly weather from Open-Meteo Weather Forecast API.
@@ -39,7 +40,7 @@ def fetch_weather_data(
     """
     lat_r = round(float(latitude), 4)
     lon_r = round(float(longitude), 4)
-    cache_key = make_cache_key('weather', lat_r, lon_r, past_days, forecast_days)
+    cache_key = make_cache_key('wx_v2', lat_r, lon_r, past_days, forecast_days)
 
     def _fetch() -> dict[str, Any]:
         payload = fetch_json(
@@ -60,6 +61,9 @@ def fetch_weather_data(
                 'forecast_days': forecast_days,
                 'timezone': timezone_name or 'Asia/Kolkata',
             },
+            timeout=(2.5, 5.5),
+            max_retries=1,
+            deadline=deadline,
         )
         if not isinstance(payload, dict) or 'hourly' not in payload:
             raise ExternalServiceError('Open-Meteo Weather', 'Missing hourly block in response.')
@@ -128,7 +132,9 @@ def fetch_weather_data(
             'hourly': hourly_series,
         }
 
-    data, is_stale, cached_at = get_cached_with_stale(cache_key, _fetch)
+    data, is_stale, cached_at = get_cached_with_stale(
+        cache_key, _fetch, swr_ttl=900, stale_ttl=43200
+    )
     data = dict(data)
     data['is_stale'] = is_stale
     data['cached_at'] = cached_at.isoformat() if cached_at else None

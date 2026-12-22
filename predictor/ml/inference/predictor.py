@@ -146,10 +146,24 @@ class LocalMLForecaster:
         cutoff = pd.Timestamp(issue_time) if issue_time is not None else pd.Timestamp(timezone.now())
         if cutoff.tzinfo is None:
             cutoff = cutoff.tz_localize('Asia/Kolkata')
+        min_lookback = cutoff - timedelta(hours=96)
 
-        df_aq = pd.DataFrame([
-            {
-                'timestamp': row['timestamp'],
+        # Fast-filter input lists before DataFrame construction to avoid wasted work on long series
+        wx_map = {
+            row['timestamp']: row
+            for row in wx_hourly
+            if min_lookback <= row['timestamp'] <= cutoff
+        }
+        merged_rows = []
+        for row in aq_hourly:
+            ts = row['timestamp']
+            if ts < min_lookback or ts > cutoff:
+                continue
+            wrow = wx_map.get(ts)
+            if wrow is None:
+                continue
+            merged_rows.append({
+                'timestamp': ts,
                 'pm2_5': row.get('PM2.5'),
                 'pm10': row.get('PM10'),
                 'co_mg_m3': row.get('CO'),
@@ -157,33 +171,24 @@ class LocalMLForecaster:
                 'so2': row.get('SO2'),
                 'o3': row.get('O3'),
                 'dust': row.get('dust') if row.get('dust') is not None else np.nan,
-            }
-            for row in aq_hourly
-        ])
-        df_wx = pd.DataFrame([
-            {
-                'timestamp': row['timestamp'],
-                'temperature_c': row.get('temperature_c'),
-                'humidity_pct': row.get('humidity_pct'),
-                'wind_speed_kmh': row.get('wind_speed_kmh'),
-                'wind_direction_deg': row.get('wind_direction_deg'),
-                'pressure_hpa': row.get('pressure_hpa'),
-                'precipitation_mm': row.get('precipitation_mm'),
-            }
-            for row in wx_hourly
-        ])
+                'temperature_c': wrow.get('temperature_c'),
+                'humidity_pct': wrow.get('humidity_pct'),
+                'wind_speed_kmh': wrow.get('wind_speed_kmh'),
+                'wind_direction_deg': wrow.get('wind_direction_deg'),
+                'pressure_hpa': wrow.get('pressure_hpa'),
+                'precipitation_mm': wrow.get('precipitation_mm'),
+            })
 
-        merged = pd.merge(df_aq, df_wx, on='timestamp', how='inner').sort_values('timestamp')
-        merged = merged[merged['timestamp'] <= cutoff].copy()
-        if len(merged) < 24:
+        if len(merged_rows) < 24:
             return {
                 'available': False,
                 'version_tag': self.metadata.get('version_tag'),
                 'supported_locations': supported_cities,
-                'reason': f'Need at least 24 observed hourly points up to now; received {len(merged)}.',
+                'reason': f'Need at least 24 observed hourly points up to now; received {len(merged_rows)}.',
                 'forecasts': [],
             }
 
+        merged = pd.DataFrame(merged_rows).sort_values('timestamp')
         merged['city'] = city_name
         merged['state'] = state
         merged['latitude'] = np.float32(latitude)
@@ -202,17 +207,26 @@ class LocalMLForecaster:
 
         df_feat = build_issue_time_features(df_cpcb)
         latest_ts = valid_rows['timestamp'].max()
+        latest_base = df_feat.loc[df_feat['timestamp'] == latest_ts]
+        if latest_base.empty:
+            return {
+                'available': False,
+                'version_tag': self.metadata.get('version_tag'),
+                'supported_locations': supported_cities,
+                'reason': 'Latest observation row unavailable after feature alignment.',
+                'forecasts': [],
+            }
+
+        latest_row_one = latest_base.iloc[-1:].copy()
         feature_cols: list[str] = self.bundle['feature_columns']
         models_by_h: dict[int, Any] = self.bundle['models_by_horizon']
         residuals_by_h: dict[int, tuple[float, float]] = self.bundle.get('residuals_by_horizon', {})
 
         predictions: list[dict[str, Any]] = []
         for h, est in sorted(models_by_h.items()):
-            df_h = attach_horizon_calendar_and_target(df_feat, h, include_target=False)
-            latest_row = df_h[df_h['timestamp'] == latest_ts]
-            if latest_row.empty:
-                continue
-            x_row = latest_row[feature_cols]
+            # Operate on 1-row slice only (never copy full history) while preserving exact numpy dtypes
+            df_h = attach_horizon_calendar_and_target(latest_row_one, h, include_target=False)
+            x_row = df_h[feature_cols]
             if list(x_row.columns) != feature_cols:
                 raise ValueError('Serving feature order mismatch.')
             pred_val = float(np.clip(est.predict(x_row)[0], 0.0, 500.0))

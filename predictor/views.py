@@ -8,10 +8,13 @@ health risk logic, and industrial exposure analysis are delegated to predictor/s
 from __future__ import annotations
 
 import logging
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any
 
+from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -19,13 +22,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from predictor.forms import CitySearchForm, ContactForm, HealthAssessmentForm, IndustrialAnalysisForm
-from predictor.ml.inference.predictor import get_forecaster
 from predictor.models import ContactInquiry
-from predictor.services.cache_service import rate_limit
+from predictor.services.cache_service import make_cache_key, rate_limit
 from predictor.services.forecast_service import get_location_environmental_bundle
 from predictor.services.geocoding_service import (
     FEATURED_INDIAN_CITIES,
     GeocodedLocation,
+    is_valid_coordinates,
+    match_featured_city,
     resolve_location,
     search_locations,
 )
@@ -42,7 +46,7 @@ def _resolve_city_from_request(
     request: HttpRequest,
     default_city: str = 'Delhi',
 ) -> tuple[GeocodedLocation | None, list[GeocodedLocation], str]:
-    """Extract city query / disambiguated coordinates from GET or POST."""
+    """Extract city query / disambiguated coordinates from GET or POST without redundant geocoding."""
     params = request.POST if request.method == 'POST' else request.GET
     city_query = (params.get('city') or default_city).strip()
     lat_raw = params.get('lat')
@@ -52,10 +56,18 @@ def _resolve_city_from_request(
     lat = lon = None
     if lat_raw and lon_raw:
         try:
-            lat = float(lat_raw)
-            lon = float(lon_raw)
+            cand_lat = float(lat_raw)
+            cand_lon = float(lon_raw)
+            if is_valid_coordinates(cand_lat, cand_lon):
+                lat, lon = cand_lat, cand_lon
         except ValueError:
             lat = lon = None
+
+    # Skip remote geocoding when valid disambiguated coordinates were already supplied
+    if lat is not None and lon is not None and city_query:
+        resolved = resolve_location(city_query, latitude=lat, longitude=lon, state=state)
+        if resolved is not None:
+            return resolved, [], ''
 
     candidates: list[GeocodedLocation] = []
     error_msg = ''
@@ -66,9 +78,7 @@ def _resolve_city_from_request(
         error_msg = 'Location search service is temporarily unreachable.'
 
     resolved: GeocodedLocation | None = None
-    if lat is not None and lon is not None:
-        resolved = resolve_location(city_query, latitude=lat, longitude=lon, state=state)
-    elif candidates:
+    if candidates:
         if state:
             for c in candidates:
                 if c.state.lower() == state.lower():
@@ -77,22 +87,7 @@ def _resolve_city_from_request(
         if resolved is None:
             resolved = candidates[0]
     else:
-        # Fallback if offline and query matches a featured city
-        for fc in FEATURED_INDIAN_CITIES:
-            if fc['name'].lower() == city_query.lower():
-                resolved = GeocodedLocation(
-                    name=fc['name'],
-                    state=fc['state'],
-                    district='',
-                    country='India',
-                    country_code='IN',
-                    latitude=fc['lat'],
-                    longitude=fc['lon'],
-                    elevation_m=None,
-                    timezone_name='Asia/Kolkata',
-                    population=None,
-                )
-                break
+        resolved = match_featured_city(city_query, state=state)
 
     if resolved is None and not error_msg:
         error_msg = f'No matching location found for "{city_query}". Try another city or district name.'
@@ -103,6 +98,8 @@ def _resolve_city_from_request(
 @require_GET
 def healthz(request: HttpRequest) -> JsonResponse:
     """Lightweight readiness/health check endpoint (no external network calls)."""
+    from predictor.ml.inference.predictor import get_forecaster
+
     db_ok = True
     try:
         connection.ensure_connection()
@@ -149,25 +146,12 @@ def api_geocode(request: HttpRequest) -> JsonResponse:
 @require_GET
 @rate_limit('home', limit=90, window_seconds=60)
 def home(request: HttpRequest) -> HttpResponse:
-    city_param = (request.GET.get('city') or 'Delhi').strip()
-    geo, _, error_msg = _resolve_city_from_request(request, default_city=city_param)
-    bundle = None
-    if geo:
-        try:
-            bundle = get_location_environmental_bundle(geo)
-        except Exception as exc:
-            logger.warning('Home bundle error for %s: %s', geo.name, exc)
-            error_msg = 'Live air quality data is temporarily unavailable.'
-
+    """Render static landing search experience without triggering external API or ML calls."""
     return render(
         request,
         'predictor/home.html',
         {
             'featured_cities': FEATURED_INDIAN_CITIES,
-            'selected_city': geo.name if geo else city_param,
-            'geo': geo,
-            'bundle': bundle,
-            'error_msg': error_msg,
         },
     )
 
@@ -184,7 +168,14 @@ def predict(request: HttpRequest) -> HttpResponse:
 
     bundle = None
     if geo:
-        bundle = get_location_environmental_bundle(geo)
+        bundle = get_location_environmental_bundle(
+            geo,
+            include_weather=True,
+            include_cpcb=True,
+            include_optional_providers=True,
+            include_external_forecast=True,
+            include_local_ml=True,
+        )
         if not bundle.get('has_data') and bundle.get('errors'):
             error_msg = ' '.join(bundle['errors'])
 
@@ -212,7 +203,15 @@ def forecast(request: HttpRequest) -> HttpResponse:
 
     bundle = None
     if geo:
-        bundle = get_location_environmental_bundle(geo)
+        # Forecast page shows Local ML + CAMS forecast + weather columns (no CPCB/optional feed wait)
+        bundle = get_location_environmental_bundle(
+            geo,
+            include_weather=True,
+            include_cpcb=False,
+            include_optional_providers=False,
+            include_external_forecast=True,
+            include_local_ml=True,
+        )
         if not bundle.get('has_data') and bundle.get('errors'):
             error_msg = ' '.join(bundle['errors'])
 
@@ -261,7 +260,15 @@ def disease(request: HttpRequest) -> HttpResponse:
     pollutants: dict[str, float | None] = {}
 
     if geo:
-        bundle = get_location_environmental_bundle(geo)
+        # Health assessment requires current AQI + 24h peak only; skip weather, CPCB station, and ML
+        bundle = get_location_environmental_bundle(
+            geo,
+            include_weather=False,
+            include_cpcb=False,
+            include_optional_providers=False,
+            include_external_forecast=True,
+            include_local_ml=False,
+        )
         om = (bundle.get('air_quality') or {}).get('open_meteo') or {}
         cpcb_res = om.get('cpcb_aqi_result') or {}
         current_aqi = cpcb_res.get('aqi')
@@ -338,7 +345,15 @@ def industrial(request: HttpRequest) -> HttpResponse:
 
     bundle = None
     if geo:
-        bundle = get_location_environmental_bundle(geo)
+        # Industrial analysis needs ambient AQ + 24h trend and optional CPCB station only
+        bundle = get_location_environmental_bundle(
+            geo,
+            include_weather=False,
+            include_cpcb=True,
+            include_optional_providers=False,
+            include_external_forecast=False,
+            include_local_ml=False,
+        )
 
     industry_type = 'Cement'
     exposure_hours = 8.0
@@ -403,22 +418,19 @@ def result(request: HttpRequest) -> HttpResponse:
         city_names = default_list
 
     def _inspect_city(name: str) -> dict[str, Any]:
-        matches = []
-        try:
-            matches, _ = search_locations(name, count=1, prefer_india=True)
-        except Exception:
-            matches = []
+        cmp_key = make_cache_key('cmp_city_v2', name.lower())
+        cached_row = cache.get(cmp_key)
+        if isinstance(cached_row, dict):
+            return cached_row
 
-        geo = matches[0] if matches else None
+        geo = match_featured_city(name)
         if not geo:
-            for fc in FEATURED_INDIAN_CITIES:
-                if fc['name'].lower() == name.lower():
-                    geo = GeocodedLocation(
-                        name=fc['name'], state=fc['state'], district='', country='India',
-                        country_code='IN', latitude=fc['lat'], longitude=fc['lon'],
-                        elevation_m=None, timezone_name='Asia/Kolkata', population=None,
-                    )
-                    break
+            matches = []
+            try:
+                matches, _ = search_locations(name, count=1, prefer_india=True)
+            except Exception:
+                matches = []
+            geo = matches[0] if matches else None
 
         if not geo:
             return {
@@ -436,12 +448,20 @@ def result(request: HttpRequest) -> HttpResponse:
             }
 
         try:
-            bundle = get_location_environmental_bundle(geo)
+            bundle = get_location_environmental_bundle(
+                geo,
+                include_weather=False,
+                include_cpcb=True,
+                include_optional_providers=False,
+                include_external_forecast=False,
+                include_local_ml=False,
+                deadline_seconds=5.5,
+            )
             om = (bundle.get('air_quality') or {}).get('open_meteo') or {}
             cpcb_res = om.get('cpcb_aqi_result') or {}
             cpcb_st = (bundle.get('air_quality') or {}).get('cpcb_station')
             aqi_val = cpcb_res.get('aqi')
-            return {
+            row = {
                 'name': geo.name,
                 'state': geo.state,
                 'latitude': geo.latitude,
@@ -457,6 +477,10 @@ def result(request: HttpRequest) -> HttpResponse:
                 'is_stale': bundle.get('is_stale', False),
                 'cpcb_station': cpcb_st,
             }
+            if row['available']:
+                ttl = getattr(settings, 'CACHE_TIMEOUT', 900)
+                cache.set(cmp_key, row, timeout=min(ttl, 600))
+            return row
         except Exception as exc:
             logger.warning('Comparison error for %s: %s', name, exc)
             return {
@@ -473,8 +497,33 @@ def result(request: HttpRequest) -> HttpResponse:
                 'cpcb_station': None,
             }
 
-    with ThreadPoolExecutor(max_workers=min(6, len(city_names))) as pool:
-        city_data = list(pool.map(_inspect_city, city_names))
+    city_data: list[dict[str, Any]] = []
+    pool = ThreadPoolExecutor(max_workers=min(6, len(city_names)))
+    try:
+        future_map = [(cname, pool.submit(_inspect_city, cname)) for cname in city_names]
+        wait([f for _, f in future_map], timeout=7.0)
+        for cname, fut in future_map:
+            if fut.done():
+                try:
+                    city_data.append(fut.result())
+                    continue
+                except Exception:
+                    pass
+            city_data.append({
+                'name': cname,
+                'state': '',
+                'available': False,
+                'cpcb_aqi': None,
+                'category': 'Data Unavailable',
+                'color': '#64748b',
+                'dominant': None,
+                'pollutants': {},
+                'observed_at': None,
+                'source': 'Upstream timeout/unavailable',
+                'cpcb_station': None,
+            })
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
     valid_cities = [c for c in city_data if c['available'] and c['cpcb_aqi'] is not None]
     best_city = min(valid_cities, key=lambda c: c['cpcb_aqi']) if valid_cities else None
@@ -500,6 +549,8 @@ def result(request: HttpRequest) -> HttpResponse:
 @require_GET
 def model_insights(request: HttpRequest) -> HttpResponse:
     """Display real trained ML model metrics, baseline comparison, coverage, and limitations."""
+    from predictor.ml.inference.predictor import get_forecaster
+
     forecaster = get_forecaster()
     metadata = forecaster.get_metadata()
     horizon_rows: list[dict[str, Any]] = []
