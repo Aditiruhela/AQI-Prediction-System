@@ -1,0 +1,434 @@
+/* BreatheIQ Original Aesthetic + Responsive Glassmorphism Theme */
+:root {
+  --biq-bg-start: #1c1c1c;
+  --biq-bg-end: #2c5364;
+  --biq-cyan: #00c9ff;
+  --biq-mint: #92fe9d;
+  --biq-blue: #0072ff;
+  --biq-glass: rgba(255, 255, 255, 0.06);
+  --biq-glass-hover: rgba(0, 201, 255, 0.08);
+  --biq-inner: rgba(0, 0, 0, 0.30);
+  --biq-border: rgba(255, 255, 255, 0.12);
+  --biq-text: #ffffff;
+  --biq-soft: #dbe7f3;
+  --biq-muted: #a8b3c7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100vh;
+  margin: 0;
+  font-family: Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(to right, var(--biq-bg-start), var(--biq-bg-end));
+  color: var(--biq-text);
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: var(--biq-cyan);
+}
+
+main {
+  flex: 1 0 auto;
+  background: radial-gradient(circle at top, rgba(0, 201, 255, 0.10), transparent 60%);
+}
+
+/* Sticky Glass Navbar (Original Style + 5 Clean Top Links) */
+.biq-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(12px);
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.navbar-brand,
+.biq-brand {
+  font-size: 26px;
+  font-weight: bold;
+  color: var(--biq-cyan) !important;
+  letter-spacing: 1px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.biq-nav-link {
+  color: #dddddd !important;
+  margin: 0 10px;
+  font-size: 15px;
+  position: relative;
+  transition: 0.3s;
+  text-decoration: none;
+}
+
+.biq-nav-link:hover,
+.biq-nav-link.active {
+  color: var(--biq-cyan) !important;
+  transform: translateY(-2px);
+}
+
+.biq-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 0%;
+  height: 2px;
+  background: var(--biq-cyan);
+  transition: 0.3s;
+}
+
+.biq-nav-link:hover::after,
+.biq-nav-link.active::after {
+  width: 100%;
+}
+
+/* Gradient Page Headings */
+.biq-gradient-title {
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--biq-cyan), var(--biq-mint));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Glass Cards & Inner Boxes */
+.biq-card,
+.glass-card {
+  background: var(--biq-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  animation: biqFadeIn 0.5s ease-out;
+}
+
+.biq-card-hover {
+  transition: 0.3s;
+}
+
+.biq-card-hover:hover {
+  transform: translateY(-6px);
+  background: var(--biq-glass-hover);
+}
+
+.biq-subcard,
+.pollutant-box {
+  background: var(--biq-inner);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.biq-label {
+  color: var(--biq-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.biq-unit {
+  text-transform: none !important;
+}
+
+.biq-kpi {
+  font-size: 68px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--biq-cyan);
+}
+
+/* Badges / Tags */
+.biq-tag {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: rgba(0, 201, 255, 0.15);
+  color: var(--biq-cyan);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.biq-tag-station {
+  background: rgba(146, 254, 157, 0.15);
+  color: var(--biq-mint);
+}
+
+.biq-tag-stale {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+/* Form Controls (supports both Bootstrap classes & plain Django form widgets) */
+.form-control,
+.form-select,
+.biq-input,
+select,
+input[type="text"],
+input[type="email"],
+input[type="number"],
+textarea {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.32) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 12px !important;
+  color: #ffffff !important;
+  padding: 10px 14px;
+  transition: 0.25s;
+}
+
+.form-control:focus,
+.form-select:focus,
+.biq-input:focus,
+select:focus,
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="number"]:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--biq-cyan) !important;
+  box-shadow: 0 0 10px rgba(0, 201, 255, 0.25) !important;
+}
+
+input[type="checkbox"],
+.form-check-input {
+  width: 1.05em;
+  height: 1.05em;
+  padding: 0 !important;
+  accent-color: var(--biq-cyan);
+}
+
+.form-control::placeholder {
+  color: #9aa6b2 !important;
+}
+
+.form-select option {
+  background: #1c2b35;
+  color: #ffffff;
+}
+
+/* Gradient Buttons */
+.btn-main,
+.btn-biq {
+  background: linear-gradient(135deg, var(--biq-cyan), var(--biq-blue));
+  border: none;
+  border-radius: 12px;
+  color: #ffffff !important;
+  font-weight: 700;
+  padding: 11px 22px;
+  transition: 0.3s;
+  text-decoration: none;
+}
+
+.btn-main:hover,
+.btn-biq:hover {
+  transform: scale(1.03);
+  filter: brightness(1.08);
+  color: #ffffff !important;
+}
+
+.btn-biq-outline {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  color: #ffffff;
+  font-weight: 600;
+  padding: 9px 18px;
+  transition: 0.25s;
+  text-decoration: none;
+}
+
+.btn-biq-outline:hover {
+  border-color: var(--biq-cyan);
+  color: var(--biq-cyan);
+  background: rgba(0, 201, 255, 0.10);
+}
+
+/* Autocomplete Dropdown */
+.biq-autocomplete-wrap {
+  position: relative;
+}
+
+.biq-autocomplete-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  margin-top: 6px;
+  background: #14222c;
+  border: 1px solid rgba(0, 201, 255, 0.40);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  max-height: 270px;
+  overflow-y: auto;
+  list-style: none;
+  padding: 4px;
+  text-align: left;
+}
+
+.biq-autocomplete-item {
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+
+.biq-autocomplete-item:hover,
+.biq-autocomplete-item[aria-selected="true"] {
+  background: rgba(0, 201, 255, 0.20);
+}
+
+/* Expandable Detailed Analysis Drawer */
+.biq-details {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 16px;
+  padding: 14px 18px;
+}
+
+.biq-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--biq-cyan);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+
+.biq-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.biq-details summary::after {
+  content: "▼";
+  font-size: 0.78rem;
+  transition: transform 0.2s ease;
+}
+
+.biq-details[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.biq-details-body {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+/* Tables (Never uppercase SI units like µg/m³) */
+.biq-table {
+  color: #ffffff;
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.03);
+  --bs-table-color: #ffffff;
+  --bs-table-border-color: rgba(255, 255, 255, 0.10);
+}
+
+.biq-table th {
+  color: var(--biq-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* Dark Alerts */
+.alert-info {
+  background-color: rgba(0, 201, 255, 0.12) !important;
+  border-color: rgba(0, 201, 255, 0.35) !important;
+  color: #e0f7ff !important;
+}
+
+.alert-warning {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.38) !important;
+  color: #fef3c7 !important;
+}
+
+.alert-danger {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(248, 113, 113, 0.40) !important;
+  color: #fee2e2 !important;
+}
+
+.alert-success {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  color: #d1fae5 !important;
+}
+
+/* Chart Container */
+.biq-chart-wrap {
+  position: relative;
+  height: 260px;
+  width: 100%;
+}
+
+/* Loading Indicator */
+.biq-loading-banner {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--biq-cyan);
+  margin-top: 8px;
+}
+
+.biq-loading-banner.active {
+  display: inline-flex;
+}
+
+/* Footer (Original #111 style + Secondary Navigation) */
+.biq-footer {
+  background: #111111;
+  color: #aaaaaa;
+  padding: 20px 0;
+  font-size: 0.9rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: auto;
+}
+
+.biq-footer a {
+  color: #cccccc;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.biq-footer a:hover {
+  color: var(--biq-cyan);
+}
+
+@keyframes biqFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767.98px) {
+  .biq-card,
+  .glass-card {
+    padding: 20px;
+  }
+  .biq-kpi {
+    font-size: 52px;
+  }
+  .biq-chart-wrap {
+    height: 220px;
+  }
+}

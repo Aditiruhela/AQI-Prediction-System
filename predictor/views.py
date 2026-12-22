@@ -1,415 +1,570 @@
-import os
-import requests
-import joblib
-import numpy as np
-from django.shortcuts import render
+"""
+Lightweight Django views for BreatheIQ.
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+All environmental API integration, AQI computation, ML forecasting,
+health risk logic, and industrial exposure analysis are delegated to predictor/services/.
+"""
 
-# =========================================================
-# LOAD ML FILES (LOAD ONLY ONCE)
-# =========================================================
-try:
-    model = joblib.load(os.path.join(BASE_DIR, 'predictor/ml/model.pkl'))
-    city_map = joblib.load(os.path.join(BASE_DIR, 'predictor/ml/city_mapping.pkl'))
-    factory_map = joblib.load(os.path.join(BASE_DIR, 'predictor/ml/factory_mapping.pkl'))
-except:
-    model = None
-    city_map = {}
-    factory_map = {}
+from __future__ import annotations
 
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
-# =========================================================
-# HELPER FUNCTIONS
-# =========================================================
-def get_subindex(cp, breakpoints):
-    for bp in breakpoints:
-        blo, bhi, ilo, ihi = bp
-        if blo <= cp <= bhi:
-            return ((ihi - ilo) / (bhi - blo)) * (cp - blo) + ilo
-    return 500
+from django.contrib import messages
+from django.db import connection
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods
 
+from predictor.forms import CitySearchForm, ContactForm, HealthAssessmentForm, IndustrialAnalysisForm
+from predictor.ml.inference.predictor import get_forecaster
+from predictor.models import ContactInquiry
+from predictor.services.cache_service import rate_limit
+from predictor.services.forecast_service import get_location_environmental_bundle
+from predictor.services.geocoding_service import (
+    FEATURED_INDIAN_CITIES,
+    GeocodedLocation,
+    resolve_location,
+    search_locations,
+)
+from predictor.services.health_risk_service import assess_personalized_health_risk
+from predictor.services.industrial_analysis_service import (
+    analyze_industrial_exposure,
+    get_industry_choices,
+)
 
-def calc_aqi(pm25, pm10, no2, so2, co):
-    pm25_bp = [
-        (0, 30, 0, 50),
-        (31, 60, 51, 100),
-        (61, 90, 101, 200),
-        (91, 120, 201, 300),
-        (121, 250, 301, 400),
-        (251, 500, 401, 500)
-    ]
-
-    pm10_bp = [
-        (0, 50, 0, 50),
-        (51, 100, 51, 100),
-        (101, 250, 101, 200),
-        (251, 350, 201, 300),
-        (351, 430, 301, 400),
-        (431, 600, 401, 500)
-    ]
-
-    no2_bp = [
-        (0, 40, 0, 50),
-        (41, 80, 51, 100),
-        (81, 180, 101, 200),
-        (181, 280, 201, 300),
-        (281, 400, 301, 400),
-        (401, 600, 401, 500)
-    ]
-
-    so2_bp = [
-        (0, 40, 0, 50),
-        (41, 80, 51, 100),
-        (81, 380, 101, 200),
-        (381, 800, 201, 300),
-        (801, 1600, 301, 400),
-        (1601, 2000, 401, 500)
-    ]
-
-    co_bp = [
-        (0, 1, 0, 50),
-        (1.1, 2, 51, 100),
-        (2.1, 10, 101, 200),
-        (10.1, 17, 201, 300),
-        (17.1, 34, 301, 400),
-        (34.1, 50, 401, 500)
-    ]
-
-    sub_indices = [
-        get_subindex(pm25, pm25_bp),
-        get_subindex(pm10, pm10_bp),
-        get_subindex(no2, no2_bp),
-        get_subindex(so2, so2_bp),
-        get_subindex(co, co_bp)
-    ]
-
-    return round(max(sub_indices), 2)
+logger = logging.getLogger(__name__)
 
 
-def risk_label(aqi):
-    if aqi <= 50:
-        return "Good / Green"
-    elif aqi <= 100:
-        return "Satisfactory"
-    elif aqi <= 200:
-        return "Moderate"
-    elif aqi <= 300:
-        return "Poor"
-    elif aqi <= 400:
-        return "Very Poor"
-    return "Severe"
+def _resolve_city_from_request(
+    request: HttpRequest,
+    default_city: str = 'Delhi',
+) -> tuple[GeocodedLocation | None, list[GeocodedLocation], str]:
+    """Extract city query / disambiguated coordinates from GET or POST."""
+    params = request.POST if request.method == 'POST' else request.GET
+    city_query = (params.get('city') or default_city).strip()
+    lat_raw = params.get('lat')
+    lon_raw = params.get('lon')
+    state = (params.get('state') or '').strip()
 
-
-def diseases(risk):
-    if risk == "Good / Green":
-        return ["No major health risk", "Air quality is good"]
-    elif risk == "Satisfactory":
-        return ["Minor breathing discomfort for sensitive people"]
-    elif risk == "Moderate":
-        return ["Cough", "Throat irritation", "Breathing discomfort"]
-    elif risk == "Poor":
-        return ["Asthma attacks", "Bronchitis", "Chest tightness"]
-    elif risk == "Very Poor":
-        return ["Respiratory illness", "Reduced lung function", "Heart risk"]
-    return ["Severe lung problems", "Heart diseases", "Serious respiratory illness"]
-
-
-def pollutant_effect(pollutant):
-    effects = {
-        "PM2.5": "Deep lung penetration causes lung damage",
-        "PM10": "Respiratory irritation and coughing",
-        "NO2": "Lung inflammation and asthma",
-        "SO2": "Breathing issues and throat irritation",
-        "CO": "Reduces oxygen in blood, harmful for heart"
-    }
-    return effects.get(pollutant, "No data available")
-
-
-def precautions_by_disease(disease):
-    data = {
-        "Asthma attacks": {
-            "children": [
-                "Avoid outdoor play during high AQI",
-                "Wear mask while going outside",
-                "Keep inhaler ready if prescribed"
-            ],
-            "adults": [
-                "Avoid smoking and dust exposure",
-                "Do not exercise in polluted areas",
-                "Wear N95 mask outdoors"
-            ],
-            "elderly": [
-                "Stay indoors during poor AQI",
-                "Keep inhaler and medicines ready",
-                "Use air purifier if available"
-            ]
-        },
-
-        "Bronchitis": {
-            "children": [
-                "Avoid cold drinks",
-                "Drink warm water",
-                "Keep away from dust and smoke"
-            ],
-            "adults": [
-                "Avoid smoking",
-                "Stay hydrated",
-                "Wear mask in polluted areas"
-            ],
-            "elderly": [
-                "Take steam regularly",
-                "Avoid cold exposure",
-                "Consult doctor if cough increases"
-            ]
-        },
-
-        "Respiratory illness": {
-            "children": [
-                "Avoid outdoor activities",
-                "Drink clean warm fluids",
-                "Use mask outside"
-            ],
-            "adults": [
-                "Avoid traffic-heavy areas",
-                "Use air purifier if possible",
-                "Drink plenty of water"
-            ],
-            "elderly": [
-                "Stay indoors",
-                "Take steam inhalation",
-                "Seek medical help if breathing worsens"
-            ]
-        },
-
-        "Heart diseases": {
-            "children": [
-                "Avoid polluted outdoor exposure",
-                "Eat healthy food",
-                "Stay hydrated"
-            ],
-            "adults": [
-                "Avoid stress and smoking",
-                "Limit outdoor activity in poor AQI",
-                "Monitor chest discomfort"
-            ],
-            "elderly": [
-                "Avoid morning walks in polluted air",
-                "Take regular medicines",
-                "Consult doctor if discomfort occurs"
-            ]
-        },
-
-        "Severe lung problems": {
-            "children": [
-                "Avoid outdoor exposure completely",
-                "Use mask if going outside",
-                "Seek doctor if coughing starts"
-            ],
-            "adults": [
-                "Avoid smoke and industrial areas",
-                "Use N95 mask",
-                "Stay indoors as much as possible"
-            ],
-            "elderly": [
-                "Use inhaler / oxygen support if prescribed",
-                "Do not go outside in severe AQI",
-                "Keep emergency contact ready"
-            ]
-        }
-    }
-
-    return data.get(disease, {
-        "children": ["Drink clean water", "Wear mask outside"],
-        "adults": ["Avoid pollution exposure", "Stay hydrated"],
-        "elderly": ["Stay indoors", "Avoid polluted air"]
-    })
-
-
-# =========================================================
-# HOME PAGE
-# =========================================================
-def home(request):
-    return render(request, 'predictor/home.html')
-
-
-# =========================================================
-# AQI + LIVE CITY DATA PAGE
-# =========================================================
-def predict(request):
-    if request.method == "POST":
-        city = request.POST.get('city')
-
-        AQICN_TOKEN = "24c1c414f9834857cce598e4fc8e3b36e1b7edfc"
-        aqi_url = f"https://api.waqi.info/feed/{city.lower()}/?token={AQICN_TOKEN}"
-
+    lat = lon = None
+    if lat_raw and lon_raw:
         try:
-            res = requests.get(aqi_url).json()
-            real_aqi = res['data']['aqi'] if res.get('status') == 'ok' else None
-        except:
-            real_aqi = None
+            lat = float(lat_raw)
+            lon = float(lon_raw)
+        except ValueError:
+            lat = lon = None
 
-        city_coords = {
-            "Delhi": (28.6139, 77.2090),
-            "Mumbai": (19.0760, 72.8777),
-            "Lucknow": (26.8467, 80.9462),
-            "Bhopal": (23.2599, 77.4126),
-            "Jaipur": (26.9124, 75.7873),
-            "Kolkata": (22.5726, 88.3639),
-        }
+    candidates: list[GeocodedLocation] = []
+    error_msg = ''
+    try:
+        candidates, _ = search_locations(city_query, count=6, prefer_india=True)
+    except Exception as exc:
+        logger.warning('Location search failed for %s: %s', city_query, exc)
+        error_msg = 'Location search service is temporarily unreachable.'
 
-        lat, lon = city_coords.get(city, (None, None))
-        pm25 = pm10 = no2 = so2 = co = None
+    resolved: GeocodedLocation | None = None
+    if lat is not None and lon is not None:
+        resolved = resolve_location(city_query, latitude=lat, longitude=lon, state=state)
+    elif candidates:
+        if state:
+            for c in candidates:
+                if c.state.lower() == state.lower():
+                    resolved = c
+                    break
+        if resolved is None:
+            resolved = candidates[0]
+    else:
+        # Fallback if offline and query matches a featured city
+        for fc in FEATURED_INDIAN_CITIES:
+            if fc['name'].lower() == city_query.lower():
+                resolved = GeocodedLocation(
+                    name=fc['name'],
+                    state=fc['state'],
+                    district='',
+                    country='India',
+                    country_code='IN',
+                    latitude=fc['lat'],
+                    longitude=fc['lon'],
+                    elevation_m=None,
+                    timezone_name='Asia/Kolkata',
+                    population=None,
+                )
+                break
 
-        if lat and lon:
-            try:
-                WEATHER_KEY = "196ec8ac4bb9cd0332a464733295baf4"
-                url = f"http://api.openweathermap.org/data/2.5/air_pollution?lat={lat}&lon={lon}&appid={WEATHER_KEY}"
-                weather = requests.get(url).json()
+    if resolved is None and not error_msg:
+        error_msg = f'No matching location found for "{city_query}". Try another city or district name.'
 
-                comp = weather['list'][0]['components']
-                pm25 = comp.get('pm2_5')
-                pm10 = comp.get('pm10')
-                no2 = comp.get('no2')
-                so2 = comp.get('so2')
-                co = comp.get('co')
-            except:
-                pass
+    return resolved, candidates, error_msg
 
-        return render(request, 'predictor/predict.html', {
-            'city': city,
-            'aqi': real_aqi,
-            'pm25': pm25,
-            'pm10': pm10,
-            'no2': no2,
-            'so2': so2,
-            'co': co,
+
+@require_GET
+def healthz(request: HttpRequest) -> JsonResponse:
+    """Lightweight readiness/health check endpoint (no external network calls)."""
+    db_ok = True
+    try:
+        connection.ensure_connection()
+    except Exception:
+        db_ok = False
+
+    forecaster = get_forecaster()
+    status_code = 200 if db_ok else 503
+    return JsonResponse(
+        {
+            'status': 'ok' if db_ok else 'degraded',
+            'database': 'ok' if db_ok else 'error',
+            'ml_model_loaded': forecaster.is_ready,
+            'ml_version': (forecaster.get_metadata() or {}).get('version_tag'),
+            'timestamp_ist': timezone.localtime(timezone.now()).isoformat(),
+        },
+        status=status_code,
+    )
+
+
+@require_GET
+@rate_limit('geocode', limit=90, window_seconds=60)
+def api_geocode(request: HttpRequest) -> JsonResponse:
+    """JSON autocomplete endpoint for dynamic city and district search."""
+    q = (request.GET.get('q') or '').strip()
+    if len(q) < 2:
+        return JsonResponse({'results': []})
+    if len(q) > 100:
+        return JsonResponse({'error': 'Query too long.', 'results': []}, status=400)
+    try:
+        matches, is_stale = search_locations(q, count=8, prefer_india=True)
+        return JsonResponse({
+            'results': [m.to_dict() for m in matches],
+            'is_stale': is_stale,
+        })
+    except Exception as exc:
+        logger.warning('Geocode API failed: %s', exc)
+        return JsonResponse(
+            {'error': 'Unable to reach geocoding provider right now.', 'results': []},
+            status=503,
+        )
+
+
+@require_GET
+@rate_limit('home', limit=90, window_seconds=60)
+def home(request: HttpRequest) -> HttpResponse:
+    city_param = (request.GET.get('city') or 'Delhi').strip()
+    geo, _, error_msg = _resolve_city_from_request(request, default_city=city_param)
+    bundle = None
+    if geo:
+        try:
+            bundle = get_location_environmental_bundle(geo)
+        except Exception as exc:
+            logger.warning('Home bundle error for %s: %s', geo.name, exc)
+            error_msg = 'Live air quality data is temporarily unavailable.'
+
+    return render(
+        request,
+        'predictor/home.html',
+        {
+            'featured_cities': FEATURED_INDIAN_CITIES,
+            'selected_city': geo.name if geo else city_param,
+            'geo': geo,
+            'bundle': bundle,
+            'error_msg': error_msg,
+        },
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+@rate_limit('predict', limit=60, window_seconds=60)
+def predict(request: HttpRequest) -> HttpResponse:
+    """Live AQI & Weather Dashboard for any geocoded city."""
+    form = CitySearchForm(request.POST or request.GET or None)
+    city_query = (
+        (request.POST.get('city') or request.GET.get('city') or 'Delhi').strip()
+    )
+    geo, candidates, error_msg = _resolve_city_from_request(request, default_city=city_query)
+
+    bundle = None
+    if geo:
+        bundle = get_location_environmental_bundle(geo)
+        if not bundle.get('has_data') and bundle.get('errors'):
+            error_msg = ' '.join(bundle['errors'])
+
+    return render(
+        request,
+        'predictor/predict.html',
+        {
+            'form': form,
+            'city_query': city_query,
+            'geo': geo,
+            'candidates': candidates[1:5] if len(candidates) > 1 else [],
+            'bundle': bundle,
+            'error_msg': error_msg,
+            'featured_cities': FEATURED_INDIAN_CITIES,
+        },
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+@rate_limit('forecast', limit=60, window_seconds=60)
+def forecast(request: HttpRequest) -> HttpResponse:
+    """Hourly 24h External CAMS Forecast + Local ML Multi-Horizon Forecast Dashboard."""
+    city_query = (request.POST.get('city') or request.GET.get('city') or 'Delhi').strip()
+    geo, candidates, error_msg = _resolve_city_from_request(request, default_city=city_query)
+
+    bundle = None
+    if geo:
+        bundle = get_location_environmental_bundle(geo)
+        if not bundle.get('has_data') and bundle.get('errors'):
+            error_msg = ' '.join(bundle['errors'])
+
+    return render(
+        request,
+        'predictor/forecast.html',
+        {
+            'city_query': city_query,
+            'geo': geo,
+            'candidates': candidates[1:5] if len(candidates) > 1 else [],
+            'bundle': bundle,
+            'error_msg': error_msg,
+            'featured_cities': FEATURED_INDIAN_CITIES,
+        },
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+@rate_limit('health', limit=60, window_seconds=60)
+def disease(request: HttpRequest) -> HttpResponse:
+    """
+    Personalized Health Risk Assessment (/disease/ and /health/).
+    Processes optional health inputs transiently in memory (never stored or sent externally).
+    """
+    initial_city = (request.GET.get('city') or 'Delhi').strip()
+    if request.method == 'POST':
+        form = HealthAssessmentForm(request.POST)
+    else:
+        form = HealthAssessmentForm(initial={
+            'city': initial_city,
+            'lat': request.GET.get('lat'),
+            'lon': request.GET.get('lon'),
+            'state': request.GET.get('state'),
         })
 
-    return render(request, 'predictor/predict.html')
+    city_query = (
+        (request.POST.get('city') if request.method == 'POST' else request.GET.get('city'))
+        or 'Delhi'
+    ).strip()
+    geo, _, error_msg = _resolve_city_from_request(request, default_city=city_query)
+
+    bundle = None
+    current_aqi = None
+    forecast_peak = None
+    dominant = None
+    pollutants: dict[str, float | None] = {}
+
+    if geo:
+        bundle = get_location_environmental_bundle(geo)
+        om = (bundle.get('air_quality') or {}).get('open_meteo') or {}
+        cpcb_res = om.get('cpcb_aqi_result') or {}
+        current_aqi = cpcb_res.get('aqi')
+        dominant = cpcb_res.get('dominant_pollutant')
+        pollutants = om.get('pollutants') or {}
+        peak_pt = (bundle.get('external_forecast') or {}).get('peak_period')
+        if peak_pt:
+            forecast_peak = peak_pt.get('cpcb_aqi')
+
+    assessment = None
+    if request.method == 'POST':
+        if form.is_valid():
+            cd = form.cleaned_data
+            if cd.get('manual_aqi') is not None:
+                current_aqi = float(cd['manual_aqi'])
+                forecast_peak = None
+            profile = {
+                'age_group': cd['age_group'],
+                'has_asthma': cd['has_asthma'],
+                'has_respiratory_condition': cd['has_respiratory_condition'],
+                'has_cardiovascular_condition': cd['has_cardiovascular_condition'],
+                'smoking_status': cd['smoking_status'],
+                'daily_outdoor_hours': cd['daily_outdoor_hours'],
+                'industrial_working_hours': cd['industrial_working_hours'],
+                'occupational_exposure': cd['occupational_exposure'],
+                'activity_level': cd['activity_level'],
+                'symptoms': cd['symptoms'],
+            }
+            assessment = assess_personalized_health_risk(
+                current_aqi=current_aqi,
+                forecast_peak_aqi=forecast_peak,
+                dominant_pollutant=dominant,
+                pollutants=pollutants,
+                profile=profile,
+            )
+    elif current_aqi is not None:
+        # Provide baseline general-population exposure overview on GET
+        assessment = assess_personalized_health_risk(
+            current_aqi=current_aqi,
+            forecast_peak_aqi=forecast_peak,
+            dominant_pollutant=dominant,
+            pollutants=pollutants,
+            profile=None,
+        )
+
+    return render(
+        request,
+        'predictor/disease.html',
+        {
+            'form': form,
+            'geo': geo,
+            'bundle': bundle,
+            'assessment': assessment,
+            'error_msg': error_msg,
+            'featured_cities': FEATURED_INDIAN_CITIES,
+        },
+    )
 
 
-# =========================================================
-# ML + HEALTH ANALYSIS PAGE
-# =========================================================
-def disease(request):
-    result = None
+@require_http_methods(['GET', 'POST'])
+@rate_limit('industrial', limit=60, window_seconds=60)
+def industrial(request: HttpRequest) -> HttpResponse:
+    """Industrial Pollution Analysis (ambient vs workplace + optional manual concentration entry)."""
+    if request.method == 'POST':
+        form = IndustrialAnalysisForm(request.POST)
+    else:
+        form = IndustrialAnalysisForm(initial={'city': request.GET.get('city') or 'Delhi'})
 
-    if request.method == "POST":
+    city_query = (
+        (request.POST.get('city') if request.method == 'POST' else request.GET.get('city'))
+        or 'Delhi'
+    ).strip()
+    geo, _, error_msg = _resolve_city_from_request(request, default_city=city_query)
+
+    bundle = None
+    if geo:
+        bundle = get_location_environmental_bundle(geo)
+
+    industry_type = 'Cement'
+    exposure_hours = 8.0
+    manual_pollutants: dict[str, float | None] | None = None
+
+    if request.method == 'POST' and form.is_valid():
+        cd = form.cleaned_data
+        industry_type = cd['industry_type']
+        exposure_hours = cd['exposure_hours']
+        manual_pollutants = {
+            'PM2.5': cd.get('pm25'),
+            'PM10': cd.get('pm10'),
+            'NO2': cd.get('no2'),
+            'SO2': cd.get('so2'),
+            'CO': cd.get('co'),
+            'O3': cd.get('o3'),
+        }
+
+    analysis = analyze_industrial_exposure(
+        industry_type=industry_type,
+        exposure_hours=exposure_hours,
+        ambient_context=bundle.get('air_quality') if bundle else None,
+        manual_pollutants=manual_pollutants,
+    )
+
+    return render(
+        request,
+        'predictor/industrial.html',
+        {
+            'form': form,
+            'geo': geo,
+            'bundle': bundle,
+            'analysis': analysis,
+            'industry_choices': get_industry_choices(),
+            'error_msg': error_msg,
+            'featured_cities': FEATURED_INDIAN_CITIES,
+        },
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+@rate_limit('compare', limit=40, window_seconds=60)
+def result(request: HttpRequest) -> HttpResponse:
+    """
+    City Comparison Dashboard (/result/ and /compare/).
+    Compares equivalent CPCB NAQI standards across multiple cities.
+    Never fabricates AQI (like 999); unavailable cities are excluded from rankings.
+    """
+    default_list = ['Delhi', 'Mathura', 'Mumbai', 'Lucknow', 'Kanpur', 'Jaipur']
+    raw_cities = (
+        request.POST.get('cities') if request.method == 'POST' else request.GET.get('cities')
+    )
+    if raw_cities:
+        city_names = [
+            ' '.join(c.strip().split())
+            for c in raw_cities.split(',')
+            if len(c.strip()) >= 2
+        ][:8]
+        if not city_names:
+            city_names = default_list
+    else:
+        city_names = default_list
+
+    def _inspect_city(name: str) -> dict[str, Any]:
+        matches = []
         try:
-            city = request.POST.get("city")
-            factory = request.POST.get("factory")
+            matches, _ = search_locations(name, count=1, prefer_india=True)
+        except Exception:
+            matches = []
 
-            pm25 = float(request.POST.get("pm25"))
-            pm10 = float(request.POST.get("pm10"))
-            no2 = float(request.POST.get("no2"))
-            so2 = float(request.POST.get("so2"))
-            co = float(request.POST.get("co"))
+        geo = matches[0] if matches else None
+        if not geo:
+            for fc in FEATURED_INDIAN_CITIES:
+                if fc['name'].lower() == name.lower():
+                    geo = GeocodedLocation(
+                        name=fc['name'], state=fc['state'], district='', country='India',
+                        country_code='IN', latitude=fc['lat'], longitude=fc['lon'],
+                        elevation_m=None, timezone_name='Asia/Kolkata', population=None,
+                    )
+                    break
 
-            # ---------------- REAL AQI ----------------
-            aqi = calc_aqi(pm25, pm10, no2, so2, co)
-
-            # ---------------- ML PREDICTION ----------------
-            ml_prediction = "Model not available"
-
-            if model:
-                try:
-                    factory_code = factory_map.get(factory, 0)
-                    features = np.array([[factory_code, pm25, pm10, no2, so2, co]])
-                    ml_prediction = model.predict(features)[0]
-                except:
-                    ml_prediction = "Prediction Error"
-
-            # ---------------- DOMINANT POLLUTANT ----------------
-            values = {
-                "PM2.5": pm25,
-                "PM10": pm10,
-                "NO2": no2,
-                "SO2": so2,
-                "CO": co
+        if not geo:
+            return {
+                'name': name,
+                'state': '',
+                'available': False,
+                'cpcb_aqi': None,
+                'category': 'Data Unavailable',
+                'color': '#64748b',
+                'dominant': None,
+                'pollutants': {},
+                'observed_at': None,
+                'source': 'Geocoding failed',
+                'cpcb_station': None,
             }
 
-            limits = {
-                "PM2.5": 30,
-                "PM10": 50,
-                "NO2": 40,
-                "SO2": 40,
-                "CO": 4
-            }
-
-            harm_scores = {k: values[k] / limits[k] for k in values}
-            dominant = max(harm_scores, key=harm_scores.get)
-
-            disease_list = diseases(risk_label(aqi))
-            main_disease = disease_list[0] if disease_list else "General Respiratory Risk"
-
-            # ---------------- FINAL RESULT ----------------
-            result = {
-                "aqi": round(aqi, 2),
-                "risk": risk_label(aqi),
-                "ml": ml_prediction,
-                "dominant": dominant,
-                "effect": pollutant_effect(dominant),
-                "diseases": disease_list,
-                "precautions": precautions_by_disease(main_disease),
-                "green": aqi <= 50
-            }
-
-        except Exception as e:
-            print("Disease Prediction Error:", e)
-
-    return render(request, 'predictor/disease.html', {
-        "result": result,
-        "cities": city_map.keys(),
-        "factories": factory_map.keys()
-    })
-
-
-# =========================================================
-# CITY COMPARISON PAGE
-# =========================================================
-def result(request):
-    AQICN_TOKEN = "24c1c414f9834857cce598e4fc8e3b36e1b7edfc"
-    cities = ["Delhi", "Mumbai", "Lucknow", "Bhopal", "Jaipur", "Kolkata"]
-
-    city_data = []
-
-    for city in cities:
         try:
-            url = f"https://api.waqi.info/feed/{city.lower()}/?token={AQICN_TOKEN}"
-            res = requests.get(url).json()
-            aqi = res['data']['aqi'] if res.get('status') == 'ok' else 999
-        except:
-            aqi = 999
+            bundle = get_location_environmental_bundle(geo)
+            om = (bundle.get('air_quality') or {}).get('open_meteo') or {}
+            cpcb_res = om.get('cpcb_aqi_result') or {}
+            cpcb_st = (bundle.get('air_quality') or {}).get('cpcb_station')
+            aqi_val = cpcb_res.get('aqi')
+            return {
+                'name': geo.name,
+                'state': geo.state,
+                'latitude': geo.latitude,
+                'longitude': geo.longitude,
+                'available': aqi_val is not None,
+                'cpcb_aqi': aqi_val,
+                'category': cpcb_res.get('category') or 'Data Unavailable',
+                'color': cpcb_res.get('color') or '#64748b',
+                'dominant': cpcb_res.get('dominant_pollutant'),
+                'pollutants': om.get('pollutants') or {},
+                'observed_at': om.get('observed_at'),
+                'source': om.get('provider_name') or 'Open-Meteo CAMS',
+                'is_stale': bundle.get('is_stale', False),
+                'cpcb_station': cpcb_st,
+            }
+        except Exception as exc:
+            logger.warning('Comparison error for %s: %s', name, exc)
+            return {
+                'name': geo.name,
+                'state': geo.state,
+                'available': False,
+                'cpcb_aqi': None,
+                'category': 'Data Unavailable',
+                'color': '#64748b',
+                'dominant': None,
+                'pollutants': {},
+                'observed_at': None,
+                'source': 'Upstream timeout/unavailable',
+                'cpcb_station': None,
+            }
 
-        label = risk_label(aqi)
+    with ThreadPoolExecutor(max_workers=min(6, len(city_names))) as pool:
+        city_data = list(pool.map(_inspect_city, city_names))
 
-        city_data.append({
-            "name": city,
-            "aqi": aqi,
-            "label": label
-        })
-
-    best = min(city_data, key=lambda x: x["aqi"])
+    valid_cities = [c for c in city_data if c['available'] and c['cpcb_aqi'] is not None]
+    best_city = min(valid_cities, key=lambda c: c['cpcb_aqi']) if valid_cities else None
+    worst_city = max(valid_cities, key=lambda c: c['cpcb_aqi']) if valid_cities else None
 
     for c in city_data:
-        c["is_best"] = c["aqi"] == best["aqi"]
+        c['is_best'] = bool(best_city and c['available'] and c['name'] == best_city['name'] and c['cpcb_aqi'] == best_city['cpcb_aqi'])
 
-    return render(request, "predictor/result.html", {
-        "city_data": city_data,
-        "green_city": best["name"]
-    })
+    return render(
+        request,
+        'predictor/result.html',
+        {
+            'city_data': city_data,
+            'cities_csv': ', '.join(city_names),
+            'green_city': best_city['name'] if best_city else None,
+            'best_city': best_city,
+            'worst_city': worst_city,
+            'valid_count': len(valid_cities),
+        },
+    )
 
 
-# =========================================================
-# ABOUT PAGE
-# =========================================================
-def about(request):
+@require_GET
+def model_insights(request: HttpRequest) -> HttpResponse:
+    """Display real trained ML model metrics, baseline comparison, coverage, and limitations."""
+    forecaster = get_forecaster()
+    metadata = forecaster.get_metadata()
+    horizon_rows: list[dict[str, Any]] = []
+    if metadata and isinstance(metadata.get('horizons'), dict):
+        for h_str, info in sorted(metadata['horizons'].items(), key=lambda kv: int(kv[0])):
+            overall = info.get('test_metrics', {}).get('overall', {})
+            loco = info.get('loco_evaluation', {})
+            unsmoothed = (metadata.get('unsmoothed_pm25_benchmark') or {}).get(h_str, {})
+            horizon_rows.append({
+                'horizon': int(h_str),
+                'selected_model': info.get('selected_model'),
+                'beats_baselines': info.get('beats_baselines'),
+                'mae': overall.get('mae'),
+                'median_ae': overall.get('median_ae'),
+                'p90_ae': overall.get('p90_abs_error'),
+                'rmse': overall.get('rmse'),
+                'r2': overall.get('r2'),
+                'cat_agree': overall.get('category_agreement_pct'),
+                'high_mae': overall.get('high_pollution_mae'),
+                'persistence_mae': overall.get('persistence_mae'),
+                'seasonal_naive_mae': overall.get('seasonal_naive_mae'),
+                'moving_avg_mae': overall.get('moving_avg_24h_mae'),
+                'skill_pct': overall.get('skill_vs_persistence_pct'),
+                'coverage_80': overall.get('interval_80_coverage_pct'),
+                'latency_ms': info.get('inference_latency_ms'),
+                'by_city': info.get('test_metrics', {}).get('by_city', {}),
+                'by_season': info.get('test_metrics', {}).get('by_season', {}),
+                'loco_all_beat': loco.get('all_cities_beat_persistence'),
+                'loco_by_city': loco.get('by_city', {}),
+                'unsmoothed_pm25_mae': unsmoothed.get('mae_ug_m3'),
+                'unsmoothed_pm25_r2': unsmoothed.get('r2'),
+            })
+
+    return render(
+        request,
+        'predictor/model_insights.html',
+        {
+            'is_trained': forecaster.is_ready,
+            'metadata': metadata,
+            'horizon_rows': horizon_rows,
+            'load_error': forecaster.load_error,
+        },
+    )
+
+
+@require_GET
+def about(request: HttpRequest) -> HttpResponse:
     return render(request, 'predictor/about.html')
 
 
-# =========================================================
-# CONTACT PAGE
-# =========================================================
-def contact(request):
-    return render(request, 'predictor/contact.html')
+@require_http_methods(['GET', 'POST'])
+@rate_limit('contact', limit=20, window_seconds=60)
+def contact(request: HttpRequest) -> HttpResponse:
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            ContactInquiry.objects.create(
+                name=form.cleaned_data['name'],
+                email=form.cleaned_data['email'],
+                subject=form.cleaned_data['subject'],
+                message=form.cleaned_data['message'],
+            )
+            messages.success(request, 'Thank you. Your inquiry has been recorded by the BreatheIQ team.')
+            return redirect('contact')
+    else:
+        form = ContactForm()
+
+    return render(request, 'predictor/contact.html', {'form': form})

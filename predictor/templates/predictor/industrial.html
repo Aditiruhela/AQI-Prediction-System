@@ -1,0 +1,217 @@
+{% extends 'predictor/base.html' %}
+{% block title %}Industrial Pollution Analysis | BreatheIQ{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 960px;">
+    <div class="biq-card">
+        <div class="text-center mb-4">
+            <span class="biq-tag mb-2">Industrial Sector Awareness &amp; Ambient Context</span>
+            <h1 class="h2 biq-gradient-title mb-1">Industrial Pollution Analysis</h1>
+            <p class="small mb-0" style="color: #a8b3c7;">
+                Compare typical industrial sector pollutants with outdoor ambient monitoring for a selected city.
+            </p>
+        </div>
+
+        <form method="POST" action="{% url 'industrial' %}" data-show-loading="true">
+            {% csrf_token %}
+            <input type="hidden" name="lat" value="{{ form.lat.value|default:'' }}">
+            <input type="hidden" name="lon" value="{{ form.lon.value|default:'' }}">
+            <input type="hidden" name="state" value="{{ form.state.value|default:'' }}">
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5 biq-autocomplete-wrap">
+                    <label class="form-label small fw-semibold" for="id_ind_city">Facility City / District</label>
+                    <input id="id_ind_city" type="text" name="city" value="{{ form.city.value|default:'Delhi' }}"
+                           class="form-control" data-city-autocomplete="true" autocomplete="off">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="id_industry_type">Factory / Industry Type</label>
+                    {{ form.industry_type }}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="id_exposure_hours">Shift Hours / Day</label>
+                    {{ form.exposure_hours }}
+                </div>
+            </div>
+
+            <details class="biq-details mb-3" {% if form.errors or analysis.manual_analysis %}open{% endif %}>
+                <summary>Optional: Enter Site-Measured Pollutant Concentrations (Manual Mode)</summary>
+                <div class="biq-details-body">
+                    <p class="small mb-2" style="color: #a8b3c7;">
+                        Leave blank to evaluate ambient city monitoring only, or enter measured readings to compute CPCB &amp; US AQI:
+                    </p>
+                    <div class="row g-2">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_pm25">PM2.5 (µg/m³)</label>
+                            {{ form.pm25 }}
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_pm10">PM10 (µg/m³)</label>
+                            {{ form.pm10 }}
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_no2">NO₂ (µg/m³)</label>
+                            {{ form.no2 }}
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_so2">SO₂ (µg/m³)</label>
+                            {{ form.so2 }}
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_co">CO (mg/m³)</label>
+                            {{ form.co }}
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small" for="id_o3">O₃ (µg/m³)</label>
+                            {{ form.o3 }}
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            {% if form.errors %}
+                <div class="alert alert-danger small">{{ form.errors }}</div>
+            {% endif %}
+
+            <button type="submit" class="btn btn-main w-100">Analyze Industrial Exposure</button>
+            <div class="biq-loading-banner justify-content-center">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                Analyzing ambient &amp; occupational context...
+            </div>
+        </form>
+
+        <!-- Primary Simplified Results -->
+        <div class="mt-4 pt-4" style="border-top: 1px solid rgba(255,255,255,0.12);">
+            {% if analysis.manual_analysis %}
+            <div class="biq-subcard mb-4 border-info">
+                <span class="biq-tag biq-tag-station mb-2">{{ analysis.manual_analysis.data_source }}</span>
+                <div class="row align-items-center">
+                    <div class="col-6">
+                        <div class="biq-label">Calculated CPCB Scale AQI</div>
+                        <div class="fs-1 fw-bold" style="color: {{ analysis.manual_analysis.cpcb_color }};">
+                            {{ analysis.manual_analysis.cpcb_aqi|floatformat:0|default:"N/A" }}
+                        </div>
+                        <div class="fw-bold" style="color: {{ analysis.manual_analysis.cpcb_color }};">
+                            {{ analysis.manual_analysis.cpcb_category }}
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="biq-label">US EPA AQI &amp; Dominant</div>
+                        <div class="fs-3 fw-bold">{{ analysis.manual_analysis.us_aqi|floatformat:0|default:"N/A" }}</div>
+                        <div class="small" style="color: #a8b3c7;">
+                            {{ analysis.manual_analysis.us_category }} • {{ analysis.manual_analysis.dominant_pollutant }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="biq-subcard h-100">
+                        <div class="biq-label mb-1">Selected Factory Sector • {{ analysis.exposure_hours }}h Shift</div>
+                        <h2 class="h5 fw-bold mb-2">{{ analysis.industry_profile.label }}</h2>
+                        <div class="biq-label mb-1">Typical Industry-Associated Pollutants</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for pol in analysis.industry_profile.primary_pollutants %}
+                                <span class="biq-tag">{{ pol }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="biq-subcard h-100">
+                        <div class="biq-label mb-1">
+                            Outdoor City Ambient Air Quality{% if geo %} • {{ geo.name }}{% endif %}
+                        </div>
+                        {% if analysis.ambient_summary %}
+                            <div class="fs-2 fw-bold" style="color: #00c9ff;">
+                                CPCB Scale: {{ analysis.ambient_summary.cpcb_aqi|floatformat:0|default:"N/A" }}
+                            </div>
+                            <div class="small" style="color: #dbe7f3;">
+                                Category: {{ analysis.ambient_summary.category }}
+                                {% if analysis.ambient_summary.cpcb_station %}
+                                    • CPCB Station: {{ analysis.ambient_summary.cpcb_station.official_cpcb_aqi|floatformat:0 }}
+                                {% endif %}
+                            </div>
+                            <div class="small mt-1" style="color: #a8b3c7;">
+                                Outdoor Background — Does NOT Measure Inside Workplace
+                            </div>
+                        {% else %}
+                            <p class="small mb-0" style="color: #a8b3c7;">Ambient city data unavailable.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="biq-subcard mb-4">
+                <div class="biq-label mb-2">Occupational Health Precautions</div>
+                <ul class="small mb-0 ps-3" style="color: #dbe7f3;">
+                    {% for g in analysis.industry_profile.occupational_guidance %}
+                        <li class="mb-1">{{ g }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <!-- Collapsible Detailed Chart & Regulatory Notes -->
+            <details class="biq-details">
+                <summary>View Detailed Analysis (Ambient 24h Chart, Processes &amp; Regulatory Limits)</summary>
+                <div class="biq-details-body">
+                    <p class="small" style="color: #dbe7f3;">
+                        <strong>Emission Processes:</strong> {{ analysis.industry_profile.emission_processes }}
+                    </p>
+                    <p class="small" style="color: #a8b3c7;">
+                        <strong>Ambient vs Workplace Note:</strong> {{ analysis.industry_profile.ambient_vs_workplace_note }}
+                    </p>
+
+                    {% if analysis.ambient_trend %}
+                    <div class="biq-chart-wrap my-3">
+                        <canvas id="industrialAmbientChart" aria-label="24-hour ambient pollution trend"></canvas>
+                    </div>
+                    {{ analysis.ambient_trend|json_script:"industrial-trend-data" }}
+                    {% endif %}
+
+                    <div class="small" style="color: #a8b3c7;">
+                        <strong>Source:</strong> {{ analysis.industry_profile.source_name }} • {{ analysis.scientific_note }}
+                        <ul class="mt-2 mb-0 ps-3">
+                            {% for lim in analysis.limitations %}<li>{{ lim }}</li>{% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const el = document.getElementById("industrial-trend-data");
+    const canvas = document.getElementById("industrialAmbientChart");
+    if (!el || !canvas || typeof Chart === "undefined") return;
+    const rows = JSON.parse(el.textContent);
+    new Chart(canvas, {
+        type: "line",
+        data: {
+            labels: rows.map(r => r.time.slice(11, 16)),
+            datasets: [
+                { label: "PM2.5 (µg/m³)", data: rows.map(r => r.pm25), borderColor: "#00c9ff", tension: 0.2 },
+                { label: "SO₂ (µg/m³)", data: rows.map(r => r.so2), borderColor: "#f97316", tension: 0.2 },
+                { label: "NO₂ (µg/m³)", data: rows.map(r => r.no2), borderColor: "#92fe9d", tension: 0.2 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#dbe7f3" } } },
+            scales: {
+                x: { ticks: { color: "#a8b3c7" }, grid: { color: "rgba(255,255,255,0.06)" } },
+                y: { ticks: { color: "#a8b3c7" }, grid: { color: "rgba(255,255,255,0.06)" } }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

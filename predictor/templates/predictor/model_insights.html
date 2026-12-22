@@ -1,0 +1,104 @@
+{% extends 'predictor/base.html' %}
+{% block title %}ML Model Insights | BreatheIQ{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 980px;">
+    <div class="biq-card mb-4">
+        <span class="biq-tag mb-2">Purged 72h Chronological Evaluation • Scientific Transparency</span>
+        <h1 class="h3 biq-gradient-title mb-1">Local ML Forecasting Insights</h1>
+        <p class="small mb-0" style="color: #cbd5e1;">
+            Out-of-sample 2026 holdout evaluation with strict {{ metadata.purge_gap_hours|default:"72" }}-hour split embargo and Leave-One-City-Out spatial gating.
+        </p>
+    </div>
+
+    {% if is_trained and metadata %}
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="biq-subcard h-100">
+                    <div class="biq-label">Model Version</div>
+                    <div class="fw-bold small mt-1">{{ metadata.version_tag }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="biq-subcard h-100">
+                    <div class="biq-label">Verified Coverage</div>
+                    <div class="fw-bold small mt-1">{{ metadata.dataset_coverage.cities|join:", " }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="biq-subcard h-100">
+                    <div class="biq-label">Bundle Footprint</div>
+                    <div class="fw-bold small mt-1">{{ metadata.artifact_size_kb }} KB</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="biq-subcard h-100">
+                    <div class="biq-label">Leak-Free Features</div>
+                    <div class="fw-bold small mt-1">{{ metadata.feature_columns|length }} inputs</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="biq-card mb-4">
+            <h2 class="h5 fw-bold mb-3">Purged 2026 Holdout Performance (24h-Rolling CPCB Scale)</h2>
+            <div class="table-responsive">
+                <table class="table table-striped biq-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Horizon</th>
+                            <th>Selected Model</th>
+                            <th>Test MAE</th>
+                            <th>Pers. MAE</th>
+                            <th>Skill</th>
+                            <th>R²</th>
+                            <th>80% Cov.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in horizon_rows %}
+                        <tr>
+                            <td class="fw-bold">+{{ r.horizon }}h</td>
+                            <td>{{ r.selected_model }}</td>
+                            <td class="fw-bold">{{ r.mae }}</td>
+                            <td>{{ r.persistence_mae }}</td>
+                            <td style="color: #00c9ff;" class="fw-bold">+{{ r.skill_pct }}%</td>
+                            <td>{{ r.r2 }}</td>
+                            <td>{{ r.coverage_80 }}%</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="biq-details mt-4">
+                <summary>View Detailed Analysis (Unsmoothed Hourly PM2.5 Benchmark &amp; Known Limitations)</summary>
+                <div class="biq-details-body">
+                    <p class="small mb-3" style="color: #cbd5e1;">
+                        Because CPCB National AQI aggregates 24-hour rolling averages, adjacent hours overlap by 23/24 hours. Below is the unsmoothed raw hourly PM2.5 forecast MAE (µg/m³) &amp; R² on the same 2026 holdout:
+                    </p>
+                    <div class="row g-2 mb-3">
+                        {% for r in horizon_rows %}
+                        <div class="col-6 col-md-2">
+                            <div class="biq-subcard text-center">
+                                <div class="biq-label">+{{ r.horizon }}h PM2.5</div>
+                                <div class="fw-bold">{{ r.unsmoothed_pm25_mae|default:"--" }} µg/m³</div>
+                                <div class="small" style="color: #a8b3c7;">R²: {{ r.unsmoothed_pm25_r2|default:"--" }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <ul class="small mb-0 ps-3" style="color: #a8b3c7;">
+                        {% for lim in metadata.known_limitations %}
+                            <li class="mb-1">{{ lim }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </details>
+        </div>
+    {% else %}
+        <div class="alert alert-warning">
+            Local ML model artifacts are not trained yet ({{ load_error }}). External Open-Meteo forecasts remain active.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

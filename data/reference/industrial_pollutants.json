@@ -1,0 +1,85 @@
+{
+  "version": "2026.12",
+  "reviewed_date": "2026-12-22",
+  "scientific_note": "Industry-associated pollutant profiles summarize typical emissions reported in CPCB sector guidelines and US EPA AP-42/NESHAP inventories. Selecting an industry type does NOT modify ambient monitoring readings and does NOT attribute city-wide pollution to a single facility without stack monitoring and dispersion modeling.",
+  "industries": {
+    "Cement": {
+      "label": "Cement Manufacturing & Clinker Plants",
+      "primary_pollutants": ["PM10", "PM2.5", "NO2", "SO2", "CO"],
+      "emission_processes": "Crushing, raw milling, clinker rotary kilns, cement grinding, and material handling/fugitive dust.",
+      "ambient_vs_workplace_note": "Ambient CPCB stations reflect regional background plus nearby fugitive dust plumes; workers near kilns, crushers, or bagging units face substantially higher localized particulate and silica dust exposure than city-wide averages.",
+      "occupational_guidance": [
+        "Use NIOSH-approved N95/P100 respiratory protection in dusty crusher, kiln, and bagging zones.",
+        "Maintain local exhaust ventilation (LEV), enclosed conveyors, and wet dust suppression.",
+        "Schedule routine spirometry and dust-exposure monitoring per Factories Act / OSHA silica standards."
+      ],
+      "source_name": "CPCB Industry Sector Guidelines (Cement) & US EPA AP-42 Ch. 11.6",
+      "source_url": "https://cpcb.gov.in/"
+    },
+    "Steel": {
+      "label": "Iron & Steel / Metallurgical Plants",
+      "primary_pollutants": ["PM2.5", "PM10", "SO2", "NO2", "CO"],
+      "emission_processes": "Sintering, coke ovens, blast furnaces, basic oxygen/electric arc furnaces, and slag handling.",
+      "ambient_vs_workplace_note": "Workplace air near furnaces and casting floors can contain elevated fine particulates, carbon monoxide, and metal fumes not captured by distant city monitors.",
+      "occupational_guidance": [
+        "Deploy continuous workplace CO monitors near blast furnaces and enclosed metallurgical bays.",
+        "Enforce high-efficiency particulate PPE and heat-stress hydration protocols.",
+        "Verify hood capture efficiency over tapping and sintering lines."
+      ],
+      "source_name": "CPCB Iron & Steel Sector Standards & US EPA AP-42 Ch. 12.5",
+      "source_url": "https://cpcb.gov.in/"
+    },
+    "Chemical": {
+      "label": "Chemical & Petrochemical Processing",
+      "primary_pollutants": ["SO2", "NO2", "NH3", "O3", "PM2.5"],
+      "emission_processes": "Reactors, solvent/VOC venting (contributing to secondary ozone/PM2.5), acid gas scrubbers, boilers, and storage tanks.",
+      "ambient_vs_workplace_note": "Particulate masks (N95) do NOT block toxic vapors, acid gases, or ammonia; workplace safety requires chemical-specific cartridges and scrubber monitoring.",
+      "occupational_guidance": [
+        "Use appropriate chemical-cartridge or supplied-air respirators matched to process chemicals (never rely on N95 alone for gases/vapors).",
+        "Verify continuous leak detection & repair (LDAR) and scrubber uptime.",
+        "Ensure eyewash/emergency ventilation readiness and medical surveillance."
+      ],
+      "source_name": "CPCB Chemical Industry Effluent/Emission Norms & NIOSH Pocket Guide",
+      "source_url": "https://cpcb.gov.in/"
+    },
+    "Textile": {
+      "label": "Textile, Dyeing & Finishing Units",
+      "primary_pollutants": ["PM2.5", "PM10", "SO2", "NO2"],
+      "emission_processes": "Captive boilers/thermic fluid heaters (coal/biomass/diesel), cotton/fiber dust in spinning/weaving, and dyeing/bleaching vapors.",
+      "ambient_vs_workplace_note": "Spinning/carding halls carry occupational cotton/fiber dust exposure distinct from ambient city PM2.5, while boiler stacks emit SO2/NOx/soot.",
+      "occupational_guidance": [
+        "Maintain humidification and dust extraction systems in carding/spinning rooms to lower inhalable fiber dust.",
+        "Use particulate respirators in high-lint zones and chemical ventilation near dye kitchens.",
+        "Monitor boiler fuel quality and flue-gas particulate arrestors."
+      ],
+      "source_name": "CPCB Textile Sector Environmental Guidelines & ILO Occupational Safety",
+      "source_url": "https://cpcb.gov.in/"
+    },
+    "Power Plant": {
+      "label": "Thermal Power Plants",
+      "primary_pollutants": ["PM2.5", "PM10", "SO2", "NO2", "CO"],
+      "emission_processes": "Coal/fossil fuel boiler combustion, flue-gas stacks, fly-ash handling silos, and coal yards.",
+      "ambient_vs_workplace_note": "Tall stack plumes disperse over tens of kilometers downwind; ash-handling and coal-conveyor workers face acute localized particulate exposure.",
+      "occupational_guidance": [
+        "Mandate P95/P100 particulate respirators during ash pond, ESP maintenance, or coal-handling operations.",
+        "Verify Electrostatic Precipitator (ESP) and Flue Gas Desulphurization (FGD) compliance logs.",
+        "Use water-mist suppression in coal storage yards."
+      ],
+      "source_name": "MoEFCC Thermal Power Emission Norms & CPCB CAAQMS Guidelines",
+      "source_url": "https://cpcb.gov.in/"
+    },
+    "Other Industrial Facilities": {
+      "label": "General Industrial Estates & Manufacturing",
+      "primary_pollutants": ["PM2.5", "PM10", "NO2", "SO2", "CO"],
+      "emission_processes": "Diesel backup generators, material transport, small boilers, welding/metalworking, and construction/aggregate yards.",
+      "ambient_vs_workplace_note": "Industrial estate micro-environments frequently combine diesel exhaust, welding fumes, and resuspended road dust exceeding urban background monitors.",
+      "occupational_guidance": [
+        "Maintain exhaust ducting for indoor welding, grinding, and backup DG sets.",
+        "Rotate heavy outdoor tasks away from morning/evening thermal inversion peaks.",
+        "Follow CPCB/State PCB consent conditions and worker safety PPE protocols."
+      ],
+      "source_name": "CPCB Industrial Estate Monitoring Framework",
+      "source_url": "https://cpcb.gov.in/"
+    }
+  }
+}

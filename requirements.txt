@@ -1,5 +1,10 @@
-streamlit
-pandas
-numpy
-matplotlib
-scikit-learn
+Django>=5.2,<5.3
+whitenoise>=6.7,<7.0
+requests>=2.31,<3.0
+python-dotenv>=1.0,<2.0
+joblib>=1.4,<2.0
+numpy>=2.0,<3.0
+pandas>=2.2,<3.1
+pyarrow>=18.0
+scikit-learn>=1.6,<1.9
+gunicorn>=22.0,<24.0; sys_platform != 'win32'

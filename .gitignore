@@ -1,5 +1,37 @@
-__pycache__/ 
-*.pyc 
-db.sqlite3 
-venv/ 
-.env 
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual & Test Environments
+venv/
+venv*/
+.venv/
+.venv*/
+*_venv/
+env/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# SQLite & Local Databases
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3*
+
+# Static & Build Artifacts
+staticfiles/
+media/
+
+# Logs, Scratch & Local Backups
+*.log
+tmp/
+temp/
+legacy_archive/
+
+# Large raw/intermediate data downloads (keep tracked verified dataset, artifacts & reference JSONs)
+data/raw/
+*.tmp

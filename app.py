@@ -1,123 +1,64 @@
-import streamlit as st
-import pandas as pd
+"""
+LEGACY STREAMLIT PROTOTYPE (Preserved for reference / offline exploration only).
+
+BreatheIQ's production web application is the Django platform (`python manage.py runserver`).
+This legacy script reads strictly from `legacy_archive/` and does not affect Django.
+"""
+
 import pickle
+import pathlib
+import streamlit as st
 import matplotlib.pyplot as plt
 
-st.title("Air Pollution Predictor")
+ARCHIVE_DIR = pathlib.Path(__file__).resolve().parent / "legacy_archive"
+
+st.set_page_config(page_title="BreatheIQ Legacy Streamlit Prototype", layout="centered")
+st.title("BreatheIQ – Legacy Streamlit Tool")
+st.warning(
+    "Deprecated prototype: BreatheIQ's primary web application, scientific CPCB AQI engine, "
+    "real-time Open-Meteo/CPCB integration, and ML forecasting run in Django (`python manage.py runserver`)."
+)
 
 def risk(aqi):
     if aqi <= 50:
-        return "Good / Green"
+        return "Good"
     elif aqi <= 100:
         return "Satisfactory"
     elif aqi <= 200:
-        return "Moderate"
+        return "Moderately Polluted"
     elif aqi <= 300:
         return "Poor"
     elif aqi <= 400:
         return "Very Poor"
-    else:
-        return "Severe"
+    return "Severe"
 
-def diseases(r):
-    if r == "Good / Green":
-        return ["No major health risk", "Air quality is good"]
-    elif r == "Satisfactory":
-        return ["Minor breathing discomfort for sensitive people"]
-    elif r == "Moderate":
-        return ["Cough", "Throat irritation", "Breathing discomfort"]
-    elif r == "Poor":
-        return ["Asthma attacks", "Bronchitis", "Chest tightness"]
-    elif r == "Very Poor":
-        return ["Respiratory illness", "Reduced lung function", "Heart risk"]
-    else:
-        return ["Severe lung problems", "Heart diseases", "Serious respiratory illness"]
+def calc_aqi(p1, p2, n, s, c):
+    # Legacy approximation kept only for historical comparison inside legacy_archive
+    return 0.35 * p1 + 0.25 * p2 + 0.15 * n + 0.10 * s + 8 * c
 
-def calc_aqi(p1,p2,n,s,c):
-    return 0.35*p1 + 0.25*p2 + 0.15*n + 0.10*s + 8*c
-
-def pollutant_effect(pollutant):
-    effects = {
-        "PM2.5": "Deep lung penetration causes lung damage",
-        "PM10": "Respiratory irritation and coughing",
-        "NO2": "Lung inflammation and asthma",
-        "SO2": "Breathing issues and throat irritation",
-        "CO": "Reduces oxygen in blood, harmful for heart"
-    }
-    return effects.get(pollutant, "")
-
-# load files
 try:
-    model = pickle.load(open("model.pkl","rb"))
-    cities = pickle.load(open("city_mapping.pkl","rb"))
-    factories = pickle.load(open("factory_mapping.pkl","rb"))
-    df = pickle.load(open("training_dataset.pkl","rb"))
-except:
-    st.error("Train model first")
+    with open(ARCHIVE_DIR / "city_mapping.pkl", "rb") as f:
+        cities = pickle.load(f)
+    with open(ARCHIVE_DIR / "training_dataset.pkl", "rb") as f:
+        df = pickle.load(f)
+except Exception as exc:
+    st.error(f"Legacy archive artifacts not found in {ARCHIVE_DIR}: {exc}")
     st.stop()
 
-city = st.selectbox("Select City", list(cities.keys()))
+city = st.selectbox("Select City (Legacy Dataset)", list(cities.keys()))
+city_df = df[df["City"] == city]
+st.write("Recorded Factory Categories:", ", ".join(city_df["Factory_Type"].unique()))
 
-city_df = df[df["City"]==city]
+row = city_df.sort_values("AQI", ascending=False).iloc[0]
+pm25 = st.number_input("PM2.5 (µg/m³)", value=float(row["PM2.5"]), min_value=0.0)
+pm10 = st.number_input("PM10 (µg/m³)", value=float(row["PM10"]), min_value=0.0)
+no2 = st.number_input("NO2 (µg/m³)", value=float(row["NO2"]), min_value=0.0)
+so2 = st.number_input("SO2 (µg/m³)", value=float(row["SO2"]), min_value=0.0)
+co = st.number_input("CO (mg/m³)", value=float(row["CO"]), min_value=0.0)
 
-st.write("Factories:", ", ".join(city_df["Factory_Type"].unique()))
-
-# worst factory
-row = city_df.sort_values("AQI",ascending=False).iloc[0]
-st.write("Worst Factory:", row["Factory_Type"])
-
-# inputs
-pm25 = st.number_input("PM2.5", value=float(row["PM2.5"]))
-pm10 = st.number_input("PM10", value=float(row["PM10"]))
-no2  = st.number_input("NO2", value=float(row["NO2"]))
-so2  = st.number_input("SO2", value=float(row["SO2"]))
-co   = st.number_input("CO", value=float(row["CO"]))
-
-if st.button("Analyze"):
-
-    aqi = calc_aqi(pm25,pm10,no2,so2,co)
-    r = risk(aqi)
-
-    st.write("AQI:", round(aqi,2))
-    st.write("Risk:", r)
-
-    # dominant pollutant (correct logic)
-    values = {
-        "PM2.5": pm25,
-        "PM10": pm10,
-        "NO2": no2,
-        "SO2": so2,
-        "CO": co
-    }
-
-    limits = {
-    "PM2.5": 30,
-    "PM10": 50,
-    "NO2": 40,
-    "SO2": 40,
-    "CO": 4
-}
-
-    harm_scores = {k: values[k] / limits[k] for k in values}
-    dominant = max(harm_scores, key=harm_scores.get)
-
-    st.write("Dominant Pollutant:", dominant)
-    st.write(f"Effect ({dominant}):", pollutant_effect(dominant))
-
-    # diseases
-    st.subheader("Health Effects")
-    for d in diseases(r):
-        st.write("-", d)
-
-    # green check (fix indentation)
-    if aqi <= 50:
-        st.success("Green City 🌿")
-    elif aqi <= 100:
-        st.warning("Almost Green City / Satisfactory ⚠️")
-    else:
-        st.error("Not Green City ❌")
-
-    # graph (only once)
+if st.button("Analyze (Legacy Approx.)"):
+    aqi = calc_aqi(pm25, pm10, no2, so2, co)
+    st.write("Legacy AQI Estimate:", round(aqi, 2), "| Category:", risk(aqi))
     fig, ax = plt.subplots()
-    ax.bar(["PM2.5","PM10","NO2","SO2","CO"], [pm25,pm10,no2,so2,co])
+    ax.bar(["PM2.5", "PM10", "NO2", "SO2", "CO"], [pm25, pm10, no2, so2, co])
     st.pyplot(fig)

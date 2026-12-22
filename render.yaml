@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: breatheiq
+    runtime: python
+    plan: free
+    buildCommand: >-
+      pip install --upgrade pip &&
+      pip install -r requirements.txt &&
+      python manage.py collectstatic --noinput &&
+      python manage.py migrate --noinput &&
+      python manage.py seed_reference_data
+    startCommand: gunicorn myproject.wsgi:application --config gunicorn.conf.py
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      - key: CSRF_COOKIE_SECURE
+        value: "True"
+      - key: CACHE_TIMEOUT
+        value: "900"
+      - key: API_TIMEOUT_SECONDS
+        value: "10"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"

@@ -1,331 +1,246 @@
 {% extends 'predictor/base.html' %}
-{% block title %}prediction{% endblock %}
+{% block title %}Health Risk Assessment | BreatheIQ{% endblock %}
 
 {% block content %}
-
-<style>
-/* ===== PAGE ===== */
-.page {
-    padding: 40px 15px;
-    background: radial-gradient(circle at top, rgba(0,201,255,0.08), transparent 60%);
-}
-
-/* ===== MAIN CARD ===== */
-.card-box {
-    max-width: 950px;
-    margin: auto;
-    padding: 40px;
-    border-radius: 24px;
-    background: rgba(255,255,255,0.06);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 10px 35px rgba(0,0,0,0.45);
-}
-
-/* ===== TITLE ===== */
-.title {
-    text-align: center;
-    font-size: 34px;
-    font-weight: 700;
-    background: linear-gradient(90deg, #00c9ff, #92fe9d);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-.subtitle {
-    text-align: center;
-    color: #a8b3c7;
-    margin-bottom: 24px;
-    font-size: 15px;
-}
-
-.tag {
-    display: inline-block;
-    padding: 6px 12px;
-    border-radius: 20px;
-    background: rgba(0,201,255,0.15);
-    color: #00c9ff;
-    font-size: 12px;
-    margin-bottom: 20px;
-}
-
-/* ===== FORM ===== */
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-}
-
-input, select {
-    width: 100%;
-    padding: 12px;
-    border-radius: 12px;
-    background: rgba(0,0,0,0.28);
-    border: 1px solid rgba(255,255,255,0.12);
-    color: white;
-    transition: 0.3s;
-}
-
-input:focus, select:focus {
-    outline: none;
-    border-color: #00c9ff;
-    box-shadow: 0 0 10px rgba(0,201,255,0.25);
-}
-
-input::placeholder {
-    color: #9aa6b2;
-}
-
-/* ===== BUTTON ===== */
-.btn-analyze {
-    width: 100%;
-    margin-top: 18px;
-    padding: 13px;
-    border-radius: 12px;
-    border: none;
-    background: linear-gradient(135deg, #00c9ff, #0072ff);
-    color: white;
-    font-weight: bold;
-    transition: 0.3s;
-}
-
-.btn-analyze:hover {
-    transform: scale(1.02);
-}
-
-/* ===== RESULT ===== */
-.result {
-    margin-top: 32px;
-    padding: 26px;
-    border-radius: 18px;
-    background: rgba(0,0,0,0.32);
-    border: 1px solid rgba(255,255,255,0.08);
-}
-
-.result-title {
-    color: #00c9ff;
-    margin-bottom: 18px;
-    font-size: 22px;
-    font-weight: 700;
-}
-
-/* ===== INFO GRID ===== */
-.grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
-}
-
-.box {
-    background: rgba(255,255,255,0.05);
-    padding: 16px;
-    border-radius: 14px;
-    transition: 0.3s;
-}
-
-.box:hover {
-    transform: translateY(-4px);
-    background: rgba(0,201,255,0.08);
-}
-
-.label {
-    color: #8fa3bf;
-    font-size: 13px;
-    margin-bottom: 6px;
-}
-
-.value {
-    font-size: 18px;
-    font-weight: 700;
-    color: white;
-}
-
-/* ===== LIST ===== */
-.health-list {
-    margin-top: 14px;
-    padding-left: 18px;
-    color: #dbe7f3;
-}
-
-.health-list li {
-    margin-bottom: 8px;
-}
-
-/* ===== PRECAUTIONS ===== */
-.precautions-wrap {
-    margin-top: 28px;
-}
-
-.precautions-title {
-    color: #00c9ff;
-    font-size: 22px;
-    font-weight: 700;
-    margin-bottom: 16px;
-}
-
-.precaution-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-}
-
-.precaution-card {
-    background: rgba(255,255,255,0.05);
-    border-radius: 16px;
-    padding: 18px;
-    border: 1px solid rgba(255,255,255,0.08);
-    transition: 0.3s;
-}
-
-.precaution-card:hover {
-    transform: translateY(-4px);
-    background: rgba(0,201,255,0.08);
-}
-
-.precaution-card h6 {
-    color: #ffffff;
-    font-size: 16px;
-    margin-bottom: 12px;
-    font-weight: 700;
-}
-
-.precaution-card ul {
-    padding-left: 18px;
-    color: #dbe7f3;
-    margin: 0;
-}
-
-.precaution-card ul li {
-    margin-bottom: 8px;
-    font-size: 14px;
-}
-
-/* ===== RESPONSIVE ===== */
-@media(max-width: 768px) {
-    .form-grid,
-    .grid,
-    .precaution-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .card-box {
-        padding: 24px;
-    }
-
-    .title {
-        font-size: 28px;
-    }
-}
-</style>
-
-<div class="page">
-    <div class="card-box">
-
-        <div class="title"> Pollution Risk Engine</div>
-        <div class="subtitle">
-            Machine Learning powered air quality and health impact prediction
+<div class="mx-auto" style="max-width: 960px;">
+    <div class="biq-card">
+        <div class="text-center mb-4">
+            <span class="biq-tag biq-tag-station mb-2">Privacy-First • Evidence-Based Guidance • Never Stored</span>
+            <h1 class="h2 biq-gradient-title mb-1">Personalized Health Risk Assessment</h1>
+            <p class="small mb-0" style="color: #a8b3c7;">
+                Optional exposure profile paired with live CPCB air quality to provide tailored precautions (WHO / CPCB / EPA guidelines).
+            </p>
         </div>
 
-        <div class="tag">Powered by Random Forest ML Model</div>
-
-        <form method="POST">
+        <form method="POST" action="{% url 'disease' %}" data-show-loading="true">
             {% csrf_token %}
+            <input type="hidden" name="lat" value="{{ form.lat.value|default:'' }}">
+            <input type="hidden" name="lon" value="{{ form.lon.value|default:'' }}">
+            <input type="hidden" name="state" value="{{ form.state.value|default:'' }}">
 
-            <div class="form-grid">
-                <select name="city" required>
-                    <option value="">Select City</option>
-                    {% for c in cities %}
-                        <option value="{{ c }}">{{ c }}</option>
-                    {% endfor %}
-                </select>
-
-                <select name="factory" required>
-                    <option value="">Select Industry Type</option>
-                    {% for f in factories %}
-                        <option value="{{ f }}">{{ f }}</option>
-                    {% endfor %}
-                </select>
-
-                <input type="number" step="any" name="pm25" placeholder="PM2.5 Level" required>
-                <input type="number" step="any" name="pm10" placeholder="PM10 Level" required>
-                <input type="number" step="any" name="no2" placeholder="NO2 Level" required>
-                <input type="number" step="any" name="so2" placeholder="SO2 Level" required>
-                <input type="number" step="any" name="co" placeholder="CO Level" required>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6 biq-autocomplete-wrap">
+                    <label class="form-label small fw-semibold" for="id_city">City / District</label>
+                    <input id="id_city" type="text" name="city" value="{{ form.city.value|default:'Delhi' }}"
+                           class="form-control" data-city-autocomplete="true" autocomplete="off" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="id_age_group">Age Group (Optional)</label>
+                    {{ form.age_group }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="id_smoking_status">Smoke Exposure</label>
+                    {{ form.smoking_status }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="id_daily_outdoor_hours">Outdoor Hours / Day</label>
+                    {{ form.daily_outdoor_hours }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="id_activity_level">Outdoor Activity Level</label>
+                    {{ form.activity_level }}
+                </div>
             </div>
 
-            <button type="submit" class="btn-analyze">Run AI Prediction</button>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <div class="biq-subcard h-100">
+                        <div class="biq-label mb-2">Existing Health Conditions (Optional)</div>
+                        <div class="form-check mb-1">
+                            {{ form.has_asthma }}
+                            <label class="form-check-label small" for="id_has_asthma">Existing asthma</label>
+                        </div>
+                        <div class="form-check mb-1">
+                            {{ form.has_respiratory_condition }}
+                            <label class="form-check-label small" for="id_has_respiratory_condition">Other chronic respiratory condition (COPD, bronchitis)</label>
+                        </div>
+                        <div class="form-check">
+                            {{ form.has_cardiovascular_condition }}
+                            <label class="form-check-label small" for="id_has_cardiovascular_condition">Existing cardiovascular condition</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="biq-subcard h-100">
+                        <div class="biq-label mb-2">Current Optional Symptoms</div>
+                        <div class="small">
+                            {% for checkbox in form.symptoms %}
+                                <div class="form-check">
+                                    {{ checkbox.tag }}
+                                    <label class="form-check-label" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <details class="biq-details mb-3">
+                <summary>Additional Workplace &amp; Manual AQI Options (Optional)</summary>
+                <div class="biq-details-body">
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold" for="id_occupational_exposure">Work Environment</label>
+                            {{ form.occupational_exposure }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold" for="id_industrial_working_hours">Industrial hrs/day</label>
+                            {{ form.industrial_working_hours }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold" for="id_manual_aqi">Manual AQI Override</label>
+                            {{ form.manual_aqi }}
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            {% if form.errors %}
+                <div class="alert alert-danger small">{{ form.errors }}</div>
+            {% endif %}
+
+            <button type="submit" class="btn btn-main w-100">Evaluate Exposure Risk</button>
+            <div class="biq-loading-banner justify-content-center">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                Evaluating exposure risk...
+            </div>
         </form>
 
-        {% if result %}
-        <div class="result">
-            <div class="result-title">Prediction Report</div>
+        {% if assessment %}
+            <div class="mt-4 pt-4" style="border-top: 1px solid rgba(255,255,255,0.12);">
+                {% if assessment.severe_symptom_alert.triggered %}
+                <div class="alert alert-danger border-danger mb-4" role="alert">
+                    <h2 class="h5 fw-bold mb-1">Urgent Medical Attention Notice</h2>
+                    <p class="mb-0 small">{{ assessment.severe_symptom_alert.message }}</p>
+                </div>
+                {% endif %}
 
-            <div class="grid">
-                <div class="box">
-                    <div class="label">AQI Score</div>
-                    <div class="value">{{ result.aqi }}</div>
+                <h2 class="h4 fw-bold mb-3" style="color: #00c9ff;">
+                    Exposure Assessment Report {% if geo %}— {{ geo.name }}{% endif %}
+                </h2>
+
+                <!-- Core 4 Summary Boxes -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3">
+                        <div class="biq-subcard h-100">
+                            <div class="biq-label">Exposure Risk Level</div>
+                            <div class="fw-bold fs-5 mt-1" style="color: {{ assessment.tier_color }};">{{ assessment.risk_tier }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="biq-subcard h-100">
+                            <div class="biq-label">Effective CPCB AQI</div>
+                            <div class="fw-bold fs-4 mt-1" style="color: #00c9ff;">{{ assessment.effective_aqi|floatformat:0|default:"N/A" }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="biq-subcard h-100">
+                            <div class="biq-label">AQI Category</div>
+                            <div class="fw-bold fs-6 mt-1">{{ assessment.aqi_category }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="biq-subcard h-100">
+                            <div class="biq-label">Dominant Pollutant</div>
+                            <div class="fw-bold fs-5 mt-1">{{ assessment.dominant_pollutant }}</div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="box">
-                    <div class="label">AQI Risk Level</div>
-                    <div class="value">{{ result.risk }}</div>
+                <!-- Relevant Precautions (Highlighted Groups + Core Guidance) -->
+                <h3 class="h5 fw-bold mb-3" style="color: #00c9ff;">Precautions &amp; Safety Guidance</h3>
+                <div class="row g-3 mb-4">
+                    {% for gkey, grp in assessment.group_recommendations.items %}
+                        {% if grp.is_relevant_to_user or gkey == 'general_population' or gkey == 'children' or gkey == 'older_adults' %}
+                        <div class="col-md-4">
+                            <div class="biq-subcard h-100 {% if grp.is_relevant_to_user %}border-info{% endif %}">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <strong class="small">{{ grp.title }}</strong>
+                                    {% if grp.is_relevant_to_user %}
+                                        <span class="biq-tag text-nowrap flex-shrink-0" style="padding: 2px 8px; font-size: 11px;">Your Profile</span>
+                                    {% endif %}
+                                </div>
+                                <ul class="small mb-0 ps-3" style="color: #dbe7f3;">
+                                    {% for tip in grp.items %}
+                                        <li class="mb-1">{{ tip }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
                 </div>
 
-                <div class="box">
-                    <div class="label">Dominant Pollutant</div>
-                    <div class="value">{{ result.dominant }}</div>
-                </div>
+                <!-- Collapsible Full Breakdown & References -->
+                <details class="biq-details">
+                    <summary>View Detailed Analysis (Risk Factors, Acute vs Long-Term Effects &amp; Scientific Sources)</summary>
+                    <div class="biq-details-body">
+                        <div class="biq-label mb-2">Why This Assessment Was Generated</div>
+                        <ul class="small mb-3 ps-3" style="color: #dbe7f3;">
+                            {% for exp in assessment.explanations %}
+                                <li class="mb-1"><strong>{{ exp.factor }}:</strong> {{ exp.effect }}</li>
+                            {% endfor %}
+                        </ul>
 
-                <div class="box">
-                    <div class="label">Primary Health Effect</div>
-                    <div class="value">{{ result.effect }}</div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="biq-subcard h-100">
+                                    <div class="biq-label mb-2">Potential Short-Term (Acute) Effects</div>
+                                    <ul class="small mb-0 ps-3" style="color: #cbd5e1;">
+                                        {% for item in assessment.acute_effects %}
+                                            <li class="mb-1">{{ item }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="biq-subcard h-100">
+                                    <div class="biq-label mb-2">Long-Term Exposure Associations</div>
+                                    <ul class="small mb-0 ps-3" style="color: #cbd5e1;">
+                                        {% for item in assessment.long_term_associations %}
+                                            <li class="mb-1">{{ item }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="biq-label mb-2">All Vulnerable Groups Guidance</div>
+                        <div class="row g-2 mb-3">
+                            {% for gkey, grp in assessment.group_recommendations.items %}
+                            <div class="col-md-6">
+                                <div class="biq-subcard h-100">
+                                    <strong class="small d-block mb-1">{{ grp.title }}</strong>
+                                    <ul class="small mb-0 ps-3" style="color: #a8b3c7;">
+                                        {% for tip in grp.items %}<li>{{ tip }}</li>{% endfor %}
+                                    </ul>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="small" style="color: #a8b3c7;">
+                            <strong>Reviewed Guidelines ({{ assessment.reviewed_date }}):</strong>
+                            {% for ref in assessment.references %}
+                                <a href="{{ ref.url }}" target="_blank" rel="noopener noreferrer" class="me-3">{{ ref.name }}</a>
+                            {% endfor %}
+                            <ul class="mt-2 mb-0 ps-3">
+                                {% for lim in assessment.limitations %}<li>{{ lim }}</li>{% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="small text-center mt-3" style="color: #fcd34d;">
+                    {{ assessment.medical_disclaimer }}
                 </div>
             </div>
-
-            <hr style="opacity:0.15; margin: 24px 0;">
-
-            <h5 style="color:#ffffff;">Health Impact Analysis</h5>
-            <ul class="health-list">
-                {% for d in result.diseases %}
-                    <li>{{ d }}</li>
-                {% endfor %}
-            </ul>
-
-            <div class="precautions-wrap">
-                <div class="precautions-title">Precautions & Safety Advice</div>
-
-                <div class="precaution-grid">
-                    <div class="precaution-card">
-                        <h6>👶 For Children</h6>
-                        <ul>
-                            {% for item in result.precautions.children %}
-                                <li>{{ item }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-
-                    <div class="precaution-card">
-                        <h6>🧑 For Adults</h6>
-                        <ul>
-                            {% for item in result.precautions.adults %}
-                                <li>{{ item }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-
-                    <div class="precaution-card">
-                        <h6>👴 For Elderly</h6>
-                        <ul>
-                            {% for item in result.precautions.elderly %}
-                                <li>{{ item }}</li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                </div>
+        {% else %}
+            <div class="alert alert-warning mt-4 mb-0">
+                {{ error_msg|default:"Enter a city or manual AQI value above to generate your exposure assessment." }}
             </div>
-        </div>
         {% endif %}
-
     </div>
 </div>
-
 {% endblock %}

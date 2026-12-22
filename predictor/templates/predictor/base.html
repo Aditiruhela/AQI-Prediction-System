@@ -1,180 +1,86 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>{% block title %}BreatheIQ{% endblock %}</title>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial;
-            background: linear-gradient(to right, #1c1c1c, #2c5364);
-            color: white;
-        }
-
-        .navbar {
-            background: rgba(0,0,0,0.6);
-            padding: 12px 0;
-        }
-
-        .navbar-brand {
-            font-size: 28px;
-            font-weight: bold;
-        }
-
-        .nav-link {
-            color: white !important;
-            font-size: 18px;
-            margin-left: 15px;
-            transition: 0.3s;
-        }
-
-        .nav-link:hover {
-            color: #00c9ff !important;
-        }
-
-          footer {
-            text-align: center;
-            padding: 18px;
-            background: #111;
-            color: #aaa;
-            margin-top: auto;
-        }
-    </style>
+    <title>{% block title %}BreatheIQ{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c1c1c'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2300c9ff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%2392fe9d'/%3E%3C/svg%3E">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{% static 'predictor/css/breatheiq.css' %}" rel="stylesheet">
+    {% block extra_head %}{% endblock %}
 </head>
-
 <body>
+<nav class="navbar navbar-expand-lg navbar-dark biq-navbar" aria-label="Main navigation">
+    <div class="container">
+        <a class="navbar-brand biq-brand" href="{% url 'home' %}">🌍BreatheIQ</a>
 
-<!-- NAVBAR -->
-<style>
-/* ===== NAVBAR WRAPPER ===== */
-.navbar {
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-    background: rgba(0,0,0,0.75);
-    backdrop-filter: blur(12px);
-    padding: 12px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-}
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#biqNav"
+                aria-controls="biqNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
 
-/* BRAND */
-.navbar-brand {
-    font-size: 26px;
-    font-weight: bold;
-    color: #00c9ff !important;
-    letter-spacing: 1px;
-}
-
-/* NAV LINKS */
-.nav-link {
-    color: #ddd !important;
-    margin: 0 12px;
-    font-size: 15px;
-    position: relative;
-    transition: 0.3s;
-}
-
-/* HOVER EFFECT (NETFLIX STYLE GLOW) */
-.nav-link:hover {
-    color: #00c9ff !important;
-    transform: translateY(-2px);
-}
-
-/* UNDERLINE ANIMATION */
-.nav-link::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: -4px;
-    width: 0%;
-    height: 2px;
-    background: #00c9ff;
-    transition: 0.3s;
-}
-
-.nav-link:hover::after {
-    width: 100%;
-}
-
-/* ACTIVE LINK STYLE */
-.nav-link.active {
-    color: #00c9ff !important;
-}
-
-/* BUTTON STYLE (optional login/contact etc) */
-.nav-btn {
-    background: linear-gradient(135deg, #00c9ff, #0072ff);
-    border: none;
-    padding: 6px 14px;
-    border-radius: 20px;
-    color: white;
-    font-size: 14px;
-    transition: 0.3s;
-}
-
-.nav-btn:hover {
-    transform: scale(1.05);
-}
-</style>
-
-<nav class="navbar navbar-expand-lg navbar-dark">
-  <div class="container">
-
-    <!-- BRAND -->
-    <a class="navbar-brand" href="/">🌍BreatheIQ</a>
-
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <div class="collapse navbar-collapse" id="nav">
-
-      <ul class="navbar-nav ms-auto">
-
-        <li class="nav-item">
-          <a class="nav-link" href="/">Home</a>
-        </li>
-
-        {% comment %} <li class="nav-item">
-          <a class="nav-link" href="/predict">AQI Live</a>
-        </li> {% endcomment %}
-
-        <li class="nav-item">
-          <a class="nav-link" href="/disease">ML Predictor</a>
-        </li>
-
-        {% comment %} <li class="nav-item">
-          <a class="nav-link" href="/result">City Compare</a>
-        </li> {% endcomment %}
-
-        <li class="nav-item">
-          <a class="nav-link" href="/about">About</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link" href="/contact">Contact</a>
-        </li>
-
-      </ul>
-
+        <div class="collapse navbar-collapse" id="biqNav">
+            <ul class="navbar-nav ms-auto align-items-lg-center">
+                <li class="nav-item">
+                    <a class="nav-link biq-nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link biq-nav-link {% if request.resolver_match.url_name in 'forecast,predict' %}active{% endif %}" href="{% url 'forecast' %}">AQI Forecast</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link biq-nav-link {% if request.resolver_match.url_name in 'disease,health_assessment' %}active{% endif %}" href="{% url 'disease' %}">Health Assessment</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link biq-nav-link {% if request.resolver_match.url_name == 'industrial' %}active{% endif %}" href="{% url 'industrial' %}">Industrial Analysis</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link biq-nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'about' %}">About</a>
+                </li>
+            </ul>
+        </div>
     </div>
-  </div>
 </nav>
-<!-- PAGE CONTENT -->
-{% block content %}
-{% endblock %}
 
-<!-- FOOTER -->
-<footer>
-    © 2026 AQI Disease Predictor | Mini Project
+<main>
+    {% if messages %}
+    <div class="container pt-3">
+        {% for msg in messages %}
+            <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% block full_bleed %}{% endblock %}
+    <div class="container py-4">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+<footer class="biq-footer">
+    <div class="container">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+            <div>
+                © 2026 <strong>BreatheIQ</strong> • AI Air Quality Forecasting &amp; Health Exposure Guidance
+            </div>
+            <div class="d-flex flex-wrap justify-content-center gap-3 small">
+                <a href="{% url 'predict' %}">Live AQI</a>
+                <a href="{% url 'result' %}">City Comparison</a>
+                <a href="{% url 'model_insights' %}">Model Insights</a>
+                <a href="{% url 'contact' %}">Contact</a>
+            </div>
+        </div>
+        <div class="text-center text-md-start small mt-2" style="color: #8b95a5;">
+            Data Sources: Open-Meteo (CAMS/ERA5) &amp; CPCB Public Feeds • Standard: Indian CPCB NAQI &amp; US EPA • Informational guidance only (not medical diagnosis)
+        </div>
+    </div>
 </footer>
 
-<!-- Bootstrap JS -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{% static 'predictor/js/breatheiq.js' %}"></script>
+{% block extra_scripts %}{% endblock %}
 </body>
 </html>

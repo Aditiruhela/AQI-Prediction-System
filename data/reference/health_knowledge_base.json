@@ -1,0 +1,199 @@
+{
+  "version": "2026.12",
+  "reviewed_date": "2026-12-22",
+  "medical_disclaimer": "BreatheIQ provides evidence-based environmental exposure guidance for informational awareness only. It does NOT diagnose medical conditions, prescribe medication, or replace evaluation by a qualified healthcare professional.",
+  "aqi_band_guidance": [
+    {
+      "rule_id": "CPCB_GOOD",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 0,
+      "max_aqi": 50,
+      "category": "Good",
+      "acute_concerns": [
+        "Minimal immediate health risk for the general population."
+      ],
+      "chronic_notes": [
+        "Maintain awareness during seasonal weather shifts; WHO 2021 annual PM2.5 guideline (5 ug/m3) is stricter than national AQI Good thresholds."
+      ],
+      "sensitive_groups": [],
+      "source_name": "CPCB National Air Quality Index / WHO AQG 2021",
+      "source_url": "https://cpcb.gov.in/National-Air-Quality-Index/"
+    },
+    {
+      "rule_id": "CPCB_SATISFACTORY",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 50.01,
+      "max_aqi": 100,
+      "category": "Satisfactory",
+      "acute_concerns": [
+        "Minor breathing discomfort or mild throat irritation possible for highly sensitive individuals (uncontrolled asthma, COPD)."
+      ],
+      "chronic_notes": [
+        "Repeated multi-week exposure above WHO 2021 24-hour PM2.5 (15 ug/m3) or NO2 (25 ug/m3) guidelines is associated with gradual airway inflammation."
+      ],
+      "sensitive_groups": ["respiratory", "children", "older_adults"],
+      "source_name": "CPCB National Air Quality Index / WHO AQG 2021",
+      "source_url": "https://cpcb.gov.in/National-Air-Quality-Index/"
+    },
+    {
+      "rule_id": "CPCB_MODERATE",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 100.01,
+      "max_aqi": 200,
+      "category": "Moderately Polluted",
+      "acute_concerns": [
+        "Breathing discomfort, coughing, or wheezing in people with asthma, chronic bronchitis, COPD, or cardiac disease.",
+        "Increased respiratory irritation during vigorous outdoor exertion."
+      ],
+      "chronic_notes": [
+        "Long-term exposure to elevated PM2.5 and NO2 is associated with reduced lung function growth in children and higher cardiovascular event risk."
+      ],
+      "sensitive_groups": ["respiratory", "cardiovascular", "children", "older_adults", "outdoor_workers"],
+      "source_name": "CPCB NAQI / US EPA AirNow Guidance",
+      "source_url": "https://www.airnow.gov/aqi/aqi-basics/"
+    },
+    {
+      "rule_id": "CPCB_POOR",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 200.01,
+      "max_aqi": 300,
+      "category": "Poor",
+      "acute_concerns": [
+        "Breathing discomfort to most people on prolonged outdoor exposure.",
+        "Potential asthma exacerbation, chest tightness, and elevated cardiovascular stress in vulnerable groups."
+      ],
+      "chronic_notes": [
+        "Sustained poor air quality elevates cumulative oxidative stress and chronic respiratory morbidity."
+      ],
+      "sensitive_groups": ["general", "respiratory", "cardiovascular", "children", "older_adults", "outdoor_workers", "industrial_workers"],
+      "source_name": "CPCB NAQI / WHO Global Air Quality Guidelines 2021",
+      "source_url": "https://www.who.int/publications/i/item/9789240034228"
+    },
+    {
+      "rule_id": "CPCB_VERY_POOR",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 300.01,
+      "max_aqi": 400,
+      "category": "Very Poor",
+      "acute_concerns": [
+        "Respiratory illness risk on prolonged exposure for healthy individuals.",
+        "Pronounced airway inflammation, reduced lung function, and heightened cardiac strain for heart or lung patients."
+      ],
+      "chronic_notes": [
+        "Chronic exposure at Very Poor levels strongly increases risk of chronic bronchitis, ischemic heart events, and reduced pulmonary capacity."
+      ],
+      "sensitive_groups": ["general", "respiratory", "cardiovascular", "children", "older_adults", "outdoor_workers", "industrial_workers"],
+      "source_name": "CPCB National Air Quality Index",
+      "source_url": "https://cpcb.gov.in/National-Air-Quality-Index/"
+    },
+    {
+      "rule_id": "CPCB_SEVERE",
+      "standard": "CPCB_NAQI",
+      "min_aqi": 400.01,
+      "max_aqi": 10000,
+      "category": "Severe",
+      "acute_concerns": [
+        "Acute respiratory and cardiovascular irritation even among healthy individuals during brief outdoor exposure.",
+        "Serious risk of acute exacerbation in asthma, COPD, angina, or heart failure patients."
+      ],
+      "chronic_notes": [
+        "Prolonged exposure to severe particulate episodes contributes to cumulative cardiopulmonary burden."
+      ],
+      "sensitive_groups": ["general", "respiratory", "cardiovascular", "children", "older_adults", "outdoor_workers", "industrial_workers"],
+      "source_name": "CPCB National Air Quality Index / GRAP Emergency Guidance",
+      "source_url": "https://cpcb.gov.in/National-Air-Quality-Index/"
+    }
+  ],
+  "pollutant_rules": {
+    "PM2.5": {
+      "rule_id": "POLL_PM25",
+      "who_24h_guideline": "15 ug/m3",
+      "cpcb_24h_naaqs": "60 ug/m3",
+      "acute_effects": "Fine particles (<2.5 um) penetrate deep into alveoli and enter systemic circulation, triggering airway irritation, potential asthma flare-ups, and acute cardiovascular stress.",
+      "chronic_effects": "Long-term exposure is epidemiologically associated with reduced lung function, chronic respiratory decline, ischemic heart disease, and stroke.",
+      "primary_precautions": [
+        "Use a well-fitted N95/FFP2 respirator outdoors when PM2.5 exceeds 60 ug/m3.",
+        "Keep indoor windows closed during peak traffic/smog hours; consider HEPA filtration if indoors."
+      ],
+      "source_name": "WHO Global Air Quality Guidelines (2021) & US EPA PM Integrated Science Assessment",
+      "source_url": "https://www.who.int/publications/i/item/9789240034228"
+    },
+    "PM10": {
+      "rule_id": "POLL_PM10",
+      "who_24h_guideline": "45 ug/m3",
+      "cpcb_24h_naaqs": "100 ug/m3",
+      "acute_effects": "Coarse inhalable particles deposit in upper airways and bronchi, causing nasal/throat irritation, coughing, and bronchitic symptoms.",
+      "chronic_effects": "Long-term exposure contributes to persistent airway irritation and worsened COPD/asthma control.",
+      "primary_precautions": [
+        "Avoid dusty construction corridors or unpaved roadside zones during high wind.",
+        "Wear protective eyewear and particulate filtering masks (N95/FFP2) during dust episodes."
+      ],
+      "source_name": "WHO Global Air Quality Guidelines (2021)",
+      "source_url": "https://www.who.int/publications/i/item/9789240034228"
+    },
+    "NO2": {
+      "rule_id": "POLL_NO2",
+      "who_24h_guideline": "25 ug/m3",
+      "cpcb_24h_naaqs": "80 ug/m3",
+      "acute_effects": "Irritates airway lining, increases bronchial hyper-responsiveness, and can trigger acute wheezing in asthmatics and children.",
+      "chronic_effects": "Long-term traffic-related NO2 exposure is linked with childhood asthma development and diminished lung growth.",
+      "primary_precautions": [
+        "Route walking or outdoor exercise away from congested arterial roads during rush hours.",
+        "Ensure kitchen/indoor gas appliances are adequately ventilated."
+      ],
+      "source_name": "WHO Global Air Quality Guidelines (2021) & US EPA NOx Review",
+      "source_url": "https://www.epa.gov/no2-pollution"
+    },
+    "SO2": {
+      "rule_id": "POLL_SO2",
+      "who_24h_guideline": "40 ug/m3",
+      "cpcb_24h_naaqs": "80 ug/m3",
+      "acute_effects": "Causes rapid bronchoconstriction, throat irritation, and shortness of breath—especially within minutes in exercising individuals with asthma.",
+      "chronic_effects": "Chronic exposure is associated with persistent bronchial irritation and higher respiratory visit rates.",
+      "primary_precautions": [
+        "Avoid strenuous outdoor exertion near industrial stacks or coal-burning zones during spikes.",
+        "Sensitive individuals should stay indoors with clean filtered air during high SO2 periods."
+      ],
+      "source_name": "WHO Global Air Quality Guidelines (2021) & CPCB NAAQS",
+      "source_url": "https://www.epa.gov/so2-pollution"
+    },
+    "O3": {
+      "rule_id": "POLL_O3",
+      "who_8h_guideline": "100 ug/m3",
+      "cpcb_8h_naaqs": "100 ug/m3",
+      "acute_effects": "Oxidant gas causing painful deep inhalation, coughing, airway inflammation, and temporary reduction in lung function during sunny afternoon peaks.",
+      "chronic_effects": "Repeated warm-season ozone exposure accelerates airway remodeling and asthma morbidity.",
+      "primary_precautions": [
+        "Schedule outdoor exercise in early morning or post-sunset when ground-level ozone drops.",
+        "Note: standard dust masks do not filter ozone gas—reducing outdoor exertion time during afternoon peaks is primary protection."
+      ],
+      "source_name": "US EPA Ozone Basics & WHO AQG 2021",
+      "source_url": "https://www.epa.gov/ground-level-ozone-pollution"
+    },
+    "CO": {
+      "rule_id": "POLL_CO",
+      "who_24h_guideline": "4 mg/m3",
+      "cpcb_8h_naaqs": "2 mg/m3",
+      "acute_effects": "Binds hemoglobin to form carboxyhemoglobin, lowering oxygen delivery to heart muscle and brain; can provoke angina in coronary heart disease patients.",
+      "chronic_effects": "Repeated elevated exposure adds cardiovascular strain and impaired oxygen transport.",
+      "primary_precautions": [
+        "Avoid poorly ventilated enclosed parking areas, traffic bottlenecks, or unvented indoor combustion.",
+        "Note: particulate respirators (N95) do not filter CO gas; ventilation and avoidance are essential."
+      ],
+      "source_name": "WHO Global Air Quality Guidelines (2021) & US EPA CO Guidance",
+      "source_url": "https://www.epa.gov/co-pollution"
+    },
+    "NH3": {
+      "rule_id": "POLL_NH3",
+      "who_24h_guideline": "Not separately listed in WHO 2021",
+      "cpcb_24h_naaqs": "400 ug/m3",
+      "acute_effects": "Alkaline irritant gas causing eye, nose, and throat irritation at elevated concentrations.",
+      "chronic_effects": "Contributes to secondary PM2.5 aerosol formation (ammonium sulfate/nitrate) downwind.",
+      "primary_precautions": [
+        "In industrial/agricultural handling zones, follow approved ventilation and chemical respiratory PPE standards."
+      ],
+      "source_name": "CPCB National Ambient Air Quality Standards",
+      "source_url": "https://cpcb.gov.in/"
+    }
+  }
+}

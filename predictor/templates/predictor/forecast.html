@@ -1,0 +1,227 @@
+{% extends 'predictor/base.html' %}
+{% block title %}AQI Forecast{% if geo %} – {{ geo.name }}{% endif %} | BreatheIQ{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 900px;">
+    <form method="GET" action="{% url 'forecast' %}" data-show-loading="true" class="biq-card mb-4 p-3 p-md-4">
+        <input type="hidden" name="lat" value="">
+        <input type="hidden" name="lon" value="">
+        <input type="hidden" name="state" value="">
+        <div class="d-flex flex-column flex-sm-row gap-2">
+            <div class="flex-grow-1 biq-autocomplete-wrap">
+                <label for="forecast-city-input" class="visually-hidden">City or District</label>
+                <input id="forecast-city-input" type="text" name="city" value="{{ city_query }}"
+                       class="form-control" placeholder="Search city for 24h–48h AQI forecast..."
+                       data-city-autocomplete="true" autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn btn-main text-nowrap flex-shrink-0">Load Forecast</button>
+        </div>
+        <div class="biq-loading-banner">
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            Generating AQI forecast...
+        </div>
+    </form>
+
+    {% if error_msg and not bundle.has_data %}
+        <div class="alert alert-danger">{{ error_msg }}</div>
+    {% elif geo and bundle %}
+        <div class="biq-card mb-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+                <div>
+                    <h1 class="h3 fw-bold mb-1">📈 Air Quality Forecast – {{ geo.display_name }}</h1>
+                    <div class="small" style="color: #a8b3c7;">
+                        Indian CPCB National AQI Scale • Updated: {{ bundle.retrieved_at }}
+                    </div>
+                </div>
+                <a href="{% url 'disease' %}?city={{ geo.name|urlencode }}&lat={{ geo.latitude }}&lon={{ geo.longitude }}"
+                   class="btn btn-main btn-sm text-nowrap">
+                    Check Health Assessment →
+                </a>
+            </div>
+
+            <!-- Simple Local ML Forecast Strip OR Out-of-Coverage Notice -->
+            <div class="mb-4">
+                <div class="biq-label mb-2">Short- &amp; Medium-Term Outlook (+1h to +48h)</div>
+                {% if bundle.local_ml_forecast.available %}
+                    <div class="row g-2">
+                        {% for fc in bundle.local_ml_forecast.forecasts %}
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="biq-subcard text-center h-100">
+                                <div class="small fw-semibold" style="color: #a8b3c7;">+{{ fc.horizon_hours }}h</div>
+                                <div class="fs-3 fw-bold my-1" style="color: {{ fc.color }};">{{ fc.predicted_aqi|floatformat:0 }}</div>
+                                <div class="small fw-semibold" style="color: {{ fc.color }};">{{ fc.category }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="alert alert-info mb-0 small">
+                        <strong>Local ML Status:</strong> Unavailable for {{ geo.name }} ({{ bundle.local_ml_forecast.reason }}). Displaying Open-Meteo CAMS forecast below.
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Next 24h CAMS Forecast Highlights + Chart -->
+            {% with ext=bundle.external_forecast %}
+            {% if ext.peak_period or ext.lower_exposure_period %}
+            <div class="row g-3 mb-4">
+                {% if ext.peak_period %}
+                <div class="col-md-6">
+                    <div class="biq-subcard d-flex justify-content-between align-items-center h-100">
+                        <div>
+                            <div class="biq-label">Peak Exposure (Next 24h)</div>
+                            <div class="fw-bold fs-5">{{ ext.peak_period.label }}</div>
+                            <div class="small" style="color: #a8b3c7;">PM2.5: {{ ext.peak_period.pm25|floatformat:1 }} µg/m³</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-3 fw-bold" style="color: {{ ext.peak_period.color }};">{{ ext.peak_period.cpcb_aqi|floatformat:0 }}</div>
+                            <div class="small fw-semibold" style="color: {{ ext.peak_period.color }};">{{ ext.peak_period.category }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% if ext.lower_exposure_period %}
+                <div class="col-md-6">
+                    <div class="biq-subcard d-flex justify-content-between align-items-center h-100">
+                        <div>
+                            <div class="biq-label">Lower Exposure Window</div>
+                            <div class="fw-bold fs-5">{{ ext.lower_exposure_period.label }}</div>
+                            <div class="small" style="color: #a8b3c7;">PM2.5: {{ ext.lower_exposure_period.pm25|floatformat:1 }} µg/m³</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-3 fw-bold" style="color: {{ ext.lower_exposure_period.color }};">{{ ext.lower_exposure_period.cpcb_aqi|floatformat:0 }}</div>
+                            <div class="small fw-semibold" style="color: {{ ext.lower_exposure_period.color }};">{{ ext.lower_exposure_period.category }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if ext.points %}
+            <div class="biq-subcard mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="biq-label">24-Hour Air Quality Trend ({{ ext.provider_name }})</span>
+                </div>
+                <div class="biq-chart-wrap">
+                    <canvas id="forecastChart" aria-label="Next 24 hour AQI forecast chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Collapsible Technical ML & Full Hourly Table -->
+            <details class="biq-details">
+                <summary>View Detailed Analysis (24-Hour Hourly Table &amp; ML Model Metadata)</summary>
+                <div class="biq-details-body">
+                    {% if bundle.local_ml_forecast.available %}
+                    <div class="biq-subcard mb-3 small" style="color: #cbd5e1;">
+                        <strong>Locally Trained ML Model:</strong> {{ bundle.local_ml_forecast.version_tag }} •
+                        <strong>Generated (IST):</strong> {{ bundle.local_ml_forecast.issued_at }} •
+                        <strong>Latency:</strong> {{ bundle.local_ml_forecast.inference_latency_ms }} ms •
+                        <strong>Supported Cities:</strong> {{ bundle.local_ml_forecast.supported_locations|join:", " }}
+                        <div class="row g-2 mt-2">
+                            {% for fc in bundle.local_ml_forecast.forecasts %}
+                            <div class="col-6 col-md-4">
+                                <div class="p-2 rounded" style="background: rgba(255,255,255,0.04);">
+                                    <strong>+{{ fc.horizon_hours }}h:</strong> {{ fc.predicted_aqi|floatformat:0 }}
+                                    (80% CI: {{ fc.lower_bound|floatformat:0 }}–{{ fc.upper_bound|floatformat:0 }})<br>
+                                    <span style="color: #a8b3c7;">{{ fc.algorithm }} • Holdout MAE {{ fc.test_mae|default:"--" }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="mt-2">
+                            <a href="{% url 'model_insights' %}">View Full Validation Benchmarks →</a>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="biq-subcard mb-3 small" style="color: #cbd5e1;">
+                        <strong>External Provider Forecast:</strong> Open-Meteo Air Quality Forecast (CAMS Global Atmospheric Model)<br>
+                        {% if bundle.local_ml_forecast.version_tag %}
+                            <strong>Local ML Model Version:</strong> {{ bundle.local_ml_forecast.version_tag }} •
+                            <strong>Supported Local ML Cities:</strong> {{ bundle.local_ml_forecast.supported_locations|join:", " }}
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped biq-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Time (IST)</th>
+                                    <th>CPCB Scale</th>
+                                    <th>Category</th>
+                                    <th>US AQI</th>
+                                    <th>PM2.5 (µg/m³)</th>
+                                    <th>PM10 (µg/m³)</th>
+                                    <th>Temp (°C)</th>
+                                    <th>Wind (km/h)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pt in ext.points %}
+                                <tr>
+                                    <td>{{ pt.label }}</td>
+                                    <td class="fw-bold" style="color: {{ pt.color }};">{{ pt.cpcb_aqi|floatformat:0 }}</td>
+                                    <td>{{ pt.category }}</td>
+                                    <td>{{ pt.us_aqi|default:"--" }}</td>
+                                    <td>{{ pt.pm25|floatformat:1 }}</td>
+                                    <td>{{ pt.pm10|floatformat:1 }}</td>
+                                    <td>{{ pt.temperature_c|default:"--" }}</td>
+                                    <td>{{ pt.wind_speed_kmh|default:"--" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+            {{ ext.points|json_script:"forecast-points-data" }}
+            {% endif %}
+            {% endwith %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const el = document.getElementById("forecast-points-data");
+    const canvas = document.getElementById("forecastChart");
+    if (!el || !canvas || typeof Chart === "undefined") return;
+    const pts = JSON.parse(el.textContent);
+    new Chart(canvas, {
+        type: "line",
+        data: {
+            labels: pts.map(p => p.short_hour),
+            datasets: [
+                {
+                    label: "CPCB Scale AQI Forecast",
+                    data: pts.map(p => p.cpcb_aqi),
+                    borderColor: "#00c9ff",
+                    backgroundColor: "rgba(0, 201, 255, 0.14)",
+                    fill: true,
+                    tension: 0.25
+                },
+                {
+                    label: "PM2.5 (µg/m³)",
+                    data: pts.map(p => p.pm25),
+                    borderColor: "#92fe9d",
+                    borderDash: [5, 4],
+                    tension: 0.25
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#dbe7f3" } } },
+            scales: {
+                x: { ticks: { color: "#a8b3c7" }, grid: { color: "rgba(255,255,255,0.06)" } },
+                y: { ticks: { color: "#a8b3c7" }, grid: { color: "rgba(255,255,255,0.06)" } }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

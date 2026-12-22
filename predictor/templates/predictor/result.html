@@ -1,0 +1,145 @@
+{% extends 'predictor/base.html' %}
+{% load breatheiq_tags %}
+{% block title %}City Air Quality Comparison | BreatheIQ{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 980px;">
+    <div class="biq-card mb-4">
+        <h1 class="h3 biq-gradient-title mb-1">Multi-City Air Quality Comparison</h1>
+        <p class="small mb-3" style="color: #cbd5e1;">
+            Compares cities using Indian CPCB National AQI alongside nearby monitoring stations. Unavailable readings are never fabricated.
+        </p>
+
+        <form method="POST" action="{% url 'result' %}" data-show-loading="true">
+            {% csrf_token %}
+            <div class="d-flex flex-column flex-sm-row gap-2">
+                <label for="compare-cities-input" class="visually-hidden">Comma-separated cities</label>
+                <input id="compare-cities-input" type="text" name="cities" value="{{ cities_csv }}"
+                       class="form-control" placeholder="Enter up to 8 cities separated by commas (e.g., Delhi, Mathura, Mumbai, Lucknow)">
+                <button type="submit" class="btn btn-main text-nowrap flex-shrink-0">Compare Cities</button>
+            </div>
+            <div class="biq-loading-banner">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                Comparing cities...
+            </div>
+        </form>
+    </div>
+
+    {% if best_city %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="biq-card d-flex justify-content-between align-items-center p-4">
+                <div>
+                    <div class="biq-label">Cleanest Air (Valid Reading)</div>
+                    <div class="h4 fw-bold mb-0">{{ best_city.name }}</div>
+                    <small style="color: #a8b3c7;">{{ best_city.state }}</small>
+                </div>
+                <div class="text-end">
+                    <div class="fs-2 fw-bold" style="color: {{ best_city.color }};">{{ best_city.cpcb_aqi|floatformat:0 }}</div>
+                    <div class="small" style="color: {{ best_city.color }};">{{ best_city.category }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="biq-card d-flex justify-content-between align-items-center p-4">
+                <div>
+                    <div class="biq-label">Highest Pollution Burden</div>
+                    <div class="h4 fw-bold mb-0">{{ worst_city.name }}</div>
+                    <small style="color: #a8b3c7;">{{ worst_city.state }}</small>
+                </div>
+                <div class="text-end">
+                    <div class="fs-2 fw-bold" style="color: {{ worst_city.color }};">{{ worst_city.cpcb_aqi|floatformat:0 }}</div>
+                    <div class="small" style="color: {{ worst_city.color }};">{{ worst_city.category }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="biq-card">
+        <h2 class="h5 fw-bold mb-3">CPCB Scale Comparison</h2>
+        <div class="biq-chart-wrap mb-4">
+            <canvas id="cityCompareChart" aria-label="City AQI comparison bar chart"></canvas>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-striped biq-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>City</th>
+                        <th>CPCB Scale</th>
+                        <th>Category</th>
+                        <th>Dominant</th>
+                        <th>PM2.5 (µg/m³)</th>
+                        <th>PM10 (µg/m³)</th>
+                        <th>Nearest CPCB Station</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in city_data %}
+                    <tr>
+                        <td>
+                            <strong>{{ c.name }}</strong>
+                            {% if c.is_best %}<span class="biq-tag biq-tag-station ms-1" style="padding: 1px 6px; font-size: 11px;">Lowest</span>{% endif %}
+                            <div class="small" style="color: #a8b3c7;">{{ c.state }}</div>
+                        </td>
+                        <td>
+                            {% if c.available %}
+                                <span class="fs-5 fw-bold" style="color: {{ c.color }};">{{ c.cpcb_aqi|floatformat:0 }}</span>
+                            {% else %}
+                                <span style="color: #a8b3c7;">Data Unavailable</span>
+                            {% endif %}
+                        </td>
+                        <td><span style="color: {{ c.color }};">{{ c.category }}</span></td>
+                        <td>{{ c.dominant|default:"--" }}</td>
+                        <td>{% if c.pollutants|get_item:"PM2.5" is not None %}{{ c.pollutants|get_item:"PM2.5"|floatformat:1 }}{% else %}--{% endif %}</td>
+                        <td>{% if c.pollutants.PM10 is not None %}{{ c.pollutants.PM10|floatformat:1 }}{% else %}--{% endif %}</td>
+                        <td class="small">
+                            {% if c.cpcb_station %}
+                                <strong>{{ c.cpcb_station.official_cpcb_aqi|floatformat:0 }}</strong>
+                                <div style="color: #a8b3c7;">{{ c.cpcb_station.station_name|truncatechars:28 }}</div>
+                            {% else %}
+                                <span style="color: #a8b3c7;">N/A</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{ city_data|json_script:"city-compare-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const el = document.getElementById("city-compare-data");
+    const canvas = document.getElementById("cityCompareChart");
+    if (!el || !canvas || typeof Chart === "undefined") return;
+    const rows = JSON.parse(el.textContent).filter(r => r.available && r.cpcb_aqi !== null);
+    if (!rows.length) return;
+    new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels: rows.map(r => r.name),
+            datasets: [{
+                label: "CPCB Scale AQI",
+                data: rows.map(r => r.cpcb_aqi),
+                backgroundColor: rows.map(r => r.color)
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: "#dbe7f3" }, grid: { display: false } },
+                y: { ticks: { color: "#a8b3c7" }, grid: { color: "rgba(255,255,255,0.06)" }, beginAtZero: true }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
